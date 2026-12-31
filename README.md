@@ -6,7 +6,9 @@ Made by a human and AI: the ideas, choices and play-testing are human, and the c
 
 ## Play
 
-Download the project and open `index.html` in a browser. There is nothing to install.
+**[Play in your browser](https://dzilinec.github.io/prickly-gardener/)**
+
+You can also download the project and open `index.html`. There is nothing to install.
 
 | Keys | |
 |---|---|
