@@ -13,9 +13,28 @@ const POP = 1.25; // seconds that the startled eyes stay on screen
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let game = null, run = null, duel = null, paused = true, C = 40, bits = [], after = 0, soundOn = true, held = [];
 
+// On touch screens the garden fills the whole screen and the picture follows the hedgehog. cam: whether it does, the visible part in cells, where the canvas lies.
+const cam = { on: false, x: 0, y: 0, w: W, h: H, left: 0, top: 0, at: 0, box: null };
 function resize() {
-  const r = $('#stage').getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); C = Math.max(12, Math.floor(Math.min(r.width / W, r.height / H)));
-  cv.style.width = C * W + 'px'; cv.style.height = C * H + 'px'; cv.width = C * W * d; cv.height = C * H * d; g2.setTransform(C * d, 0, 0, C * d, 0, 0); if (game) draw();
+  const s = $('#stage'), r = s.getBoundingClientRect(), css = getComputedStyle(s), pad = (k) => parseFloat(css['padding' + k]) || 0, vw = r.width, vh = r.height, fit = Math.min(vw / W, vh / H);
+  cam.on = isTouch() && !duel && !party; s.classList.toggle('cover', cam.on);
+  C = Math.max(12, Math.floor(cam.on ? Math.min(Math.max(vw / (W - 1), vh / (H - 1)), Math.max(fit, Math.min(vw / 10, vh / 8))) : fit)); // cover, but always show at least 10 by 8 cells
+  const d = Math.min(devicePixelRatio || 1, 2, cam.on ? 2200 / (C * W) : 2);
+  cv.style.width = C * W + 'px'; cv.style.height = C * H + 'px'; cv.width = Math.round(C * W * d); cv.height = Math.round(C * H * d); g2.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  const bar = cam.on ? document.getElementById('mini').offsetHeight : 0, thumbs = vw > vh ? 100 : 0; cam.box = { vw, vh, bar, l: Math.max(0, thumbs + pad('Left') - C), r: Math.max(0, thumbs + pad('Right') - C), b: Math.max(0, pad('Bottom') - C) }; cam.at = 0; if (game) draw();
+}
+// Moves the picture so that the hedgehog stays in the middle, but not past the edge of the garden; next to the thumbs a little further, so they never cover it.
+function follow(p) {
+  if (!cam.on) { if (cv.style.transform) cv.style.transform = ''; Object.assign(cam, { x: 0, y: 0, w: W, h: H }); return; }
+  const { vw, vh, bar, l, r, b } = cam.box, now = performance.now(), k = cam.at ? 1 - Math.exp(-(now - cam.at) / 140) : 1; cam.at = now;
+  const wide = C * W, high = C * H, left = wide <= vw ? (vw - wide) / 2 : Math.min(l, Math.max(vw - wide - r, vw / 2 - (p.x + .5) * C)), top = high <= vh - bar ? bar : Math.min(Math.max(0, bar - C), Math.max(vh - high - b, (vh + bar) / 2 - (p.y + .5) * C));
+  cam.left += (left - cam.left) * k; cam.top += (top - cam.top) * k; cv.style.transform = `translate(${Math.round(cam.left * 2) / 2}px, ${Math.round(cam.top * 2) / 2}px)`;
+  const x = Math.max(0, -cam.left / C), y = Math.max(0, (bar - cam.top) / C); Object.assign(cam, { x, y, w: Math.min(W, (vw - cam.left) / C) - x, h: Math.min(H, (vh - cam.top) / C) - y });
+}
+// Points to the open burrow while it lies outside the picture.
+function pointer(g, t) {
+  if (!cam.on || !g.exit || !g.open || g.result) return; const x = g.exit.x + .5, y = g.exit.y + .5, m = .6, px = Math.min(cam.x + cam.w - m, Math.max(cam.x + m, x)), py = Math.min(cam.y + cam.h - m, Math.max(cam.y + m, y)); if (Math.hypot(px - x, py - y) < .3) return;
+  at(px, py, Math.atan2(y - py, x - px), () => { g2.fillStyle = '#d8344a'; g2.strokeStyle = '#fff3d0'; g2.lineWidth = .08; g2.lineJoin = 'round'; g2.beginPath(); g2.moveTo(-.28, -.32); g2.lineTo(.36, 0); g2.lineTo(-.28, .32); g2.closePath(); g2.stroke(); g2.fill(); }, 1 + Math.sin(t * 6) * .1);
 }
 new ResizeObserver(resize).observe($('#stage'));
 
@@ -243,7 +262,7 @@ let party = null; const PARTY_LEN = 10;
 const FIREWORKS = Array.from({ length: 14 }, (_, i) => ({ t: .5 + i * .5 + (i % 3) * .15, x: 2.5 + (i * 5.3) % 16, y: 1.8 + (i * 2.9) % 4, c: i, r: 1.4 + (i * .37) % .9 }));
 const FANFARE = [[523, .16], [659, .16], [784, .16], [1047, .5], [784, .16], [1047, .16], [1319, 1.4]]; // notes and their lengths in seconds
 function startParty(purse) {
-  party = { t: 0, purse };
+  party = { t: 0, purse }; resize();
   if (ac && soundOn) { if (!band) band = makePlayer(ac, ac.destination); let at = ac.currentTime + .05; for (const [f, len] of FANFARE) { tone(f, f, len, 'triangle', .11, at); tone(f / 2, f / 2, len, 'square', .03, at); at += len; } for (const f of FIREWORKS) band.boom(ac.currentTime + f.t + .9, .5); }
 }
 function endParty() { const purse = party.purse; party = null; show(`<h2>Home at last!</h2><p>You finished all ${LEVELS.length} levels with ${purse} energy.</p><div class="menu">${btn('menu', 'Main menu')}</div>`); }
@@ -406,7 +425,7 @@ function drawBoss(b, t) {
     else if (b.kind === 'matron') { for (const s of [-1, 1]) disc(x + s * .75, y - .45, .6, 'rgb(255 255 255 / .65)', .28 + Math.abs(Math.sin(t * 35)) * .12); disc(x, y + .15, .8, '#f2b632', .62); g2.fillStyle = '#3a2430'; for (const s of [-.45, -.06, .32]) g2.fillRect(x + s, y - .32, .16, .94); disc(x, y - .4, .42, '#3a2430'); eyes(x, y - .45, d, .18, .13); line('#d8344a', .1, [x - .35, y - .02], [x + .35, y - .02]); }
     else { for (let k = 0; k < 6; k++) { const s = k - 2.5; line('#3b2a22', .16, [x + s * .2, y + .5], [x + s * .42, y + .85 + Math.sin(t * 4 + k) * .05]); } g2.fillStyle = '#6b4a35'; g2.beginPath(); g2.roundRect(x - .7, y - .65, 1.4, 1.35, .25); g2.fill(); disc(x, y - .62, .72, '#c79a68', .28); disc(x, y - .62, .42, '#a87a4e', .16); eyes(x, y - .08, [0, 1], .28, .17); line('#2a1a14', .1, [x - .35, y + .4], [x - .1, y + .3], [x + .1, y + .4], [x + .35, y + .3]); }
   }
-  g2.fillStyle = '#2a1f2d'; g2.fillRect(MX - 3, .3, 7, .4); g2.fillStyle = '#d8344a'; g2.fillRect(MX - 2.94, .36, 6.88 * b.hp / b.max, .28);
+  const bx = cam.on ? cam.x + cam.w / 2 - 3.5 : MX - 3, by = cam.on ? cam.y + .15 : .3; g2.fillStyle = '#2a1f2d'; g2.fillRect(bx, by, 7, .4); g2.fillStyle = '#d8344a'; g2.fillRect(bx + .06, by + .06, 6.88 * b.hp / b.max, .28);
 }
 // Energy: little stars that gather, then fly into the hedgehog, which glows for a moment as they arrive.
 const FLY = .7;
@@ -424,14 +443,14 @@ function exitSign(g, t) {
   if (g.open) { const b = y - .25 + Math.sin(t * 6) * .1; g2.fillStyle = '#d8344a'; g2.strokeStyle = '#fff3d0'; g2.lineWidth = .07; g2.beginPath(); g2.moveTo(x - .3, b - .35); g2.lineTo(x + .3, b - .35); g2.lineTo(x, b + .05); g2.closePath(); g2.stroke(); g2.fill(); return; }
   g2.strokeStyle = '#fff3d0'; g2.lineWidth = .06; g2.setLineDash([.18, .12]); g2.beginPath(); g2.arc(x, y + .55, .52, 0, TAU); g2.stroke(); g2.setLineDash([]);
   if (Math.hypot(p.x - g.exit.x, p.y - g.exit.y) > 2.2) return;
-  const cx = W / 2, ty = .5; // on the rim, so it never hides the play area
+  const cx = cam.x + cam.w / 2, ty = cam.y + (cam.on ? .9 : .5); // on the rim, so it never hides the play area; on touch screens at the top of the picture
   g2.fillStyle = '#2a1f2d'; g2.beginPath(); g2.roundRect(cx - 3.6, ty - .35, 7.2, .7, .2); g2.fill();
   g2.fillStyle = '#fbf1dc'; g2.font = '700 .42px Georgia, serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(g.pests ? 'Clear the pests first' : 'Scare the snake with a diamond', cx, ty + .02);
 }
 // Scales a figure around its feet. Only the picture changes, the rules keep using whole cells.
 const sized = (x, y, k, f) => { g2.save(); g2.translate(x + .5, y + .87); g2.scale(k, k); g2.translate(-x - .5, -y - .87); f(); g2.restore(); };
 function draw() {
-  const g = game, t = g.clock, w = WORLDS[g.level.world]; garden(g, w); piles(g); g2.clearRect(0, 0, W, H); g2.save(); if (shake > 0 && !calm.matches) g2.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  const g = game, t = g.clock, w = WORLDS[g.level.world]; follow(g.players[0]); garden(g, w); piles(g); g2.clearRect(0, 0, W, H); g2.save(); if (shake > 0 && !calm.matches) g2.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
   g2.drawImage(layer, 0, 0, W, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g.grid[id(x, y)] === WATER) { const q = (t * .3 + noise(x, y, 5)) % 1; g2.globalAlpha = 1 - q; g2.strokeStyle = '#e2f8ff'; g2.lineWidth = .035; g2.beginPath(); g2.ellipse(x + .4, y + .42, .06 + q * .24, .04 + q * .18, 0, 0, TAU); g2.stroke(); g2.globalAlpha = 1; }
   for (const b of g.burrows) { disc(b.x + .5, b.y + .55, .46, '#a08558', .38); disc(b.x + .5, b.y + .57, .4, '#7a6038', .31); disc(b.x + .5, b.y + .58, .34, '#1d150b', .26); disc(b.x + .5, b.y + .2, .08, b.k === 'A' ? '#ffc35c' : '#7cc2b4'); }
@@ -444,7 +463,7 @@ function draw() {
   g.balls.forEach(conjure); warps.forEach((q) => { const k = q.t / WARP; g2.globalAlpha = 1 - k; if (!q.stars) whirl(q.x + .5, q.y + .55, .25 + k * .5, q.t * 1.5); twinkles(q.x + .5, q.y + .5, .2 + k * .8, q.t, 9, 1 - k); });
   if (g.snake) snake(g, t); g.flock.forEach((q) => flying(q, t)); if (g.bee) bee(g.bee, t); if (g.moth) moth(g.moth, t);
   if (g.lady && g.lady.spray) squirt(g.lady); pops.forEach((p) => eyePop(p, t)); butterflies(t); energy(g); notes.forEach(floating); if (g.exit) exitSign(g, t);
-  for (const b of bits) { g2.globalAlpha = Math.max(0, b.t * 2); disc(b.x, b.y, .07, b.c); } g2.globalAlpha = 1; if (party) celebrate(g, t); g2.restore();
+  for (const b of bits) { g2.globalAlpha = Math.max(0, b.t * 2); disc(b.x, b.y, .07, b.c); } g2.globalAlpha = 1; if (party) celebrate(g, t); pointer(g, t); g2.restore();
 }
 
 /* ---- Flow ---- */
@@ -471,8 +490,15 @@ const btn = (a, t) => `<button type="button" data-a="${a}">${t}</button>`;
 const soundButtons = () => btn('sound', `Sound: ${soundOn ? 'on' : 'off'}`) + btn('music', `Music: ${musicOn ? 'on' : 'off'}`);
 const flip = (a) => { if (a === 'sound') soundOn = !soundOn; else musicOn = !musicOn; $(`#box [data-a=${a}]`).textContent = a === 'sound' ? `Sound: ${soundOn ? 'on' : 'off'}` : `Music: ${musicOn ? 'on' : 'off'}`; };
 function menu() {
-  duel = null; const l = topLevel();
-  show(`<h1>The Prickly Gardener</h1><p class="by">Made by a human and AI</p><p>A hungry hedgehog looks after the garden. Fill its belly with seeds and save the garden from slugs and other pests before they eat it all. Burst diamonds to clear the mushrooms and find the hidden burrow.${store.get(slot('coins')) ? ` Most energy so far (${MODES[mode].name.toLowerCase()}): ${store.get(slot('coins'))}.` : ''}</p><div class="menu">${l ? btn('continue', `Continue: ${l + 1}. ${LEVELS[l].name} (${MODES[mode].name.toLowerCase()})`) : ''}${btn('new', 'New game')}${isTouch() ? '' : btn('duel', 'Two-player duel')}${btn('help', 'How to play')}${soundButtons()}</div>`);
+  duel = null; clearTimeout(leaving); const l = topLevel();
+  show(`<h1>The Prickly Gardener</h1><p class="by">Made by a human and AI</p><p>A hungry hedgehog looks after the garden. Fill its belly with seeds and save the garden from slugs and other pests before they eat it all. Burst diamonds to clear the mushrooms and find the hidden burrow.${store.get(slot('coins')) ? ` Most energy so far (${MODES[mode].name.toLowerCase()}): ${store.get(slot('coins'))}.` : ''}</p><div class="menu">${l ? btn('continue', `Continue: ${l + 1}. ${LEVELS[l].name} (${MODES[mode].name.toLowerCase()})`) : ''}${btn('new', 'New game')}${isTouch() ? '' : btn('duel', 'Two-player duel')}${btn('help', 'How to play')}${soundButtons()}${isTouch() ? btn('exit', 'Exit game') : ''}</div>${isTouch() && !canFill() && !installed() ? '<p class="tip">For full screen, tap Share and then Add to Home Screen.</p>' : ''}`);
+}
+// Leaves the game. A page may not always close itself, so it says good night first, then tries to close and else goes back to where the player came from.
+let leaving = 0;
+function leave() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  show(`<h2>Good night!</h2><p>The hedgehog is asleep in its burrow. The rooms you finished are saved.</p><p>If the game does not close by itself, you can close it now.</p><div class="menu">${btn('menu', 'Wake it up')}</div>`);
+  clearTimeout(leaving); leaving = setTimeout(() => { window.close(); leaving = setTimeout(() => { if (!installed() && history.length > 1) history.back(); }, 300); }, 1800);
 }
 function choose() { show(`<h2>Choose difficulty</h2><div class="menu">${Object.entries(MODES).map(([k, m]) => btn(k, `${m.name}<small>${m.about}</small>`)).join('')}${btn('menu', 'Back')}</div>`); $(`[data-a=${mode}]`).focus(); }
 function play(m) { mode = m; store.set('mode', Object.keys(MODES).indexOf(m) + 1); begin(0); }
@@ -507,9 +533,9 @@ function finish() {
   show(`<h2>Game over</h2><p>${game.timeup ? 'Time is up. ' : ''}You had ${purse} energy.</p><div class="menu">${btn('again', 'Replay this level')}${btn('menu', 'Main menu')}</div>`);
 }
 function pause() { if (paused || game.result) return; show(`<h2>Paused</h2>${duel ? '' : status()}<div class="menu">${btn('go', 'Resume')}${btn('menu', 'Main menu')}${soundButtons()}</div>`); }
-const ACT = { menu, help, sound: () => flip('sound'), music: () => flip('music'), go: () => { wide(); go(); }, new: choose, easy: () => play('easy'), normal: () => play('normal'), hard: () => play('hard'), continue: () => begin(topLevel()), again: () => begin(run.level), retry: () => { if (run.visit !== undefined && !plots.all()[run.visit]) { delete run.visit; return intro(); } load(newRoom()); go(); }, onward: () => { delete run.visit; intro(); }, ...Object.fromEntries(LEVELS.map((_, i) => ['visit' + i, () => { run.visit = i; intro(); }])), duel: () => { duel = { wins: [0, 0] }; duelRound(); }, round: duelRound };
+const ACT = { menu, help, exit: leave, sound: () => flip('sound'), music: () => flip('music'), go, new: choose, easy: () => play('easy'), normal: () => play('normal'), hard: () => play('hard'), continue: () => begin(topLevel()), again: () => begin(run.level), retry: () => { if (run.visit !== undefined && !plots.all()[run.visit]) { delete run.visit; return intro(); } load(newRoom()); go(); }, onward: () => { delete run.visit; intro(); }, ...Object.fromEntries(LEVELS.map((_, i) => ['visit' + i, () => { run.visit = i; intro(); }])), duel: () => { duel = { wins: [0, 0] }; duelRound(); }, round: duelRound };
 $('#box').addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') e.target.closest('button')?.focus({ preventScroll: true }); }); // only one button is ever lit
-$('#box').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const A = window.AudioContext || window.webkitAudioContext; if (!ac && A) ac = new A({ latencyHint: 'balanced' }); if (ac && ac.state === 'suspended') ac.resume(); ACT[b.dataset.a](); });
+$('#box').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const A = window.AudioContext || window.webkitAudioContext; if (!ac && A) ac = new A({ latencyHint: 'balanced' }); if (ac && ac.state === 'suspended') ac.resume(); if (b.dataset.a !== 'exit') wide(); ACT[b.dataset.a](); });
 
 /* ---- Keyboard ---- */
 const ARROWS = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }, WASD = { KeyD: [1, 0], KeyA: [-1, 0], KeyS: [0, 1], KeyW: [0, -1] };

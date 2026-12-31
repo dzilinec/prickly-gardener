@@ -54,4 +54,5 @@ addEventListener('contextmenu', (e) => { if (isTouch()) e.preventDefault(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && game) pause(); });
 if (matchMedia('(pointer: coarse)').matches) touchOn();
 // Full screen in landscape where the browser allows it; harmless where it does not.
-async function wide() { if (!isTouch() || document.fullscreenElement) return; try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch { /* not supported here */ } }
+const canFill = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches && !document.fullscreenElement;
+async function wide() { if (!isTouch() || !canFill() || installed() || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = document.documentElement; await (r.requestFullscreen ? r.requestFullscreen({ navigationUI: 'hide' }) : r.webkitRequestFullscreen()); await screen.orientation.lock('landscape'); } catch { /* not supported here */ } }

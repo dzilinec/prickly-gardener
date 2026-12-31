@@ -1,5 +1,5 @@
 """Runs all tests in headless Chrome or Edge:  python tests/run.py
-Add a page such as fx.html#roots to save a screenshot as well. Needs Python 3 and nothing else."""
+Add a page such as fx.html#roots or fx.html#Tplay@812,375 (with a window size) to save a screenshot as well. Needs Python 3 and nothing else."""
 import subprocess,re,html,os,sys,shutil,tempfile,concurrent.futures as cf
 sys.stdout.reconfigure(encoding='utf-8')
 D=os.path.dirname(os.path.abspath(__file__));os.chdir(os.path.dirname(D))
@@ -9,8 +9,9 @@ ch=next((p for p in('C:/Program Files/Google/Chrome/Application/chrome.exe','C:/
 h=open('index.html',encoding='utf-8').read()
 for n in('unit','fuzz','shot','audio','fx'):shutil.copy(f'{D}/{n}.js',S);open(f'{S}/{n}.html','w',encoding='utf-8').write(h.replace('</body>',f'<script src="{n}.js"></script></body>'))
 def go(a,shot):
-    n=re.sub(r'\W','_',a);x=['--virtual-time-budget=1500',f'--screenshot={T}/{n}.png'] if shot else ['--dump-dom']
-    r=subprocess.run([ch,'--headless','--disable-gpu','--hide-scrollbars','--window-size=1300,860',f'--user-data-dir={T}/prof_{n}',*x,f'file:///{S}/{a}'],capture_output=True,timeout=55).stdout.decode('utf-8','replace')
+    a,_,size=a.partition('@');size=size or '1300,860'
+    n=re.sub(r'\W','_',a+('_'+size if shot else ''));x=['--virtual-time-budget=1500',f'--screenshot={T}/{n}.png'] if shot else ['--dump-dom']
+    r=subprocess.run([ch,'--headless','--disable-gpu','--hide-scrollbars',f'--window-size={size}',f'--user-data-dir={T}/prof_{n}',*x,f'file:///{S}/{a}'],capture_output=True,timeout=55).stdout.decode('utf-8','replace')
     if shot:return ''
     m=re.search(r'<pre id="out">(.*?)</pre>',r,re.S);return html.unescape(m[1]) if m else a+' NO OUTPUT'
 import http.server,threading
