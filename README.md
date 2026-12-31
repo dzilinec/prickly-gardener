@@ -1,0 +1,46 @@
+# The Prickly Gardener
+
+A free browser game. A hungry hedgehog looks after a garden of twelve rooms. Fill its belly with seeds and save the garden from slugs and other pests before they eat it all. Burst diamonds to clear the mushrooms and find the hidden burrow.
+
+Made by a human and AI: the ideas, choices and play-testing are human, and the code, drawings and music were written with Claude, an AI model.
+
+## Play
+
+Download the project and open `index.html` in a browser. There is nothing to install.
+
+| Keys | |
+|---|---|
+| Arrows | Move. Tap the same arrow twice and hold it to sprint |
+| Space | Plant a diamond |
+| X | Set off a diamond, if you have the trigger |
+| P or Esc | Pause |
+| M, N | All sound, music only |
+
+On a phone or tablet, drag on the left side to move and use the button to plant. Touch play has not been tested on many devices yet, so reports are welcome.
+
+The game has no ads, no accounts and no tracking. Progress is stored only in your browser.
+
+## Changing the game
+
+It is a hobby project that anyone may improve for fun. There is no pay and no obligation. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to suggest a change.
+
+The game is plain JavaScript with no libraries and no build step.
+
+| File | What it holds |
+|---|---|
+| `levels.js` | The twelve rooms and the difficulty settings |
+| `rules.js` | How the game works, without any drawing |
+| `view.js` | Drawing, menus, sound effects and the main loop |
+| `touch.js` | Touch controls and the status bar |
+| `music.js` | Music and animal sounds |
+| `tests/` | Automatic tests |
+
+A new room in `levels.js` is the easiest place to start.
+
+## Plans
+
+Better play on phones and tablets first, then apps for Android and iPhone.
+
+## Licence
+
+You may play, share and change the game for any noncommercial purpose under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Selling it, or publishing it to earn money, is not allowed.

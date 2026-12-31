@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Prickly Gardener</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hud"><span id="h-left"></span><strong id="h-mid"></strong><span id="h-right"></span></header>
+<div id="mini"></div>
+<main id="stage"><canvas id="cv" role="img" aria-label="Game board"></canvas></main>
+<div id="touch"><div id="pad"></div><div id="stick"><div id="knob"></div></div><button type="button" id="b-fire" aria-label="Set off a diamond" hidden></button><button type="button" id="b-plant" aria-label="Plant a diamond"></button></div>
+<div id="overlay"><div id="box" role="dialog" aria-modal="true" aria-label="The Prickly Gardener"></div></div>
+<script src="levels.js"></script>
+<script src="rules.js"></script>
+<script src="music.js"></script>
+<script src="touch.js"></script>
+<script src="view.js"></script>
+</body>
+</html>

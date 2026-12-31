@@ -1,0 +1,6 @@
+__pycache__/
+.env
+.claude/
+_tmp/
+.DS_Store
+Thumbs.db
