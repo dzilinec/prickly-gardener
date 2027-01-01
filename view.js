@@ -38,14 +38,14 @@ function pointer(g, t) {
 }
 new ResizeObserver(resize).observe($('#stage'));
 
-/* ---- Sound: own effects and an own short tune per world ---- */
+/* ---- Sound: own effects and an own short tune per room ---- */
 let ac = null;
 const FX = { dash: [260, 620, .13], gift: [440, 880, .16], crack: [700, 300, .1, 'square'], hole: [200, 600, .2], hop: [90, 200, .3], puff: [240, 55, .45], pop: [620, 240, .1], sneeze: [760, 150, .28] };
 function tone(f, to, len, type = 'triangle', vol = .09, at = ac.currentTime) { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + len); v.gain.setValueAtTime(vol, at); v.gain.exponentialRampToValueAtTime(.001, at + len); o.connect(v).connect(ac.destination); o.start(at); o.stop(at + len); }
 let band = null, musicOn = true;
 function music() {
   if (!ac) return; if (!band) band = makePlayer(ac, ac.destination);
-  band.play(game.level.world, soundOn && musicOn && !paused && !game.result, !!(game.level.boss || duel || game.time <= SIEGE));
+  const n = LEVELS.indexOf(game.level); band.play(n < 0 ? LEVELS.length : n, soundOn && musicOn && !paused && !game.result, game.time <= SIEGE);
 }
 
 /* ---- Drawing, one unit is one cell ---- */
@@ -421,11 +421,20 @@ function eyePop(p, t) { // also used for the ladybird
   }
   g2.globalAlpha = 1;
 }
+// The queen wasp leans into her curves and bobs in the air. Sitting, she folds her wings and comes down to her shadow.
+function queen(b, x, y, t) {
+  const up = b.lift ?? 1, sits = b.rest > 0, d = sits ? [0, 1] : [Math.sign(Math.round(Math.cos(b.turn ?? 1.6) * 2)), 0];
+  disc(x, y + .85, .95 - up * .2, `rgb(0 0 0 / ${.32 - up * .14})`, .2); g2.save(); g2.translate(x, y + (1 - up) * .3 + Math.sin(t * 7) * .09 * up); g2.rotate(Math.cos(b.turn ?? 1.6) * .16 * up);
+  if (!sits) for (const s of [-1, 1]) disc(s * .75, -.45, .6, 'rgb(255 255 255 / .65)', .28 + Math.abs(Math.sin(t * 35)) * .12);
+  disc(0, .15, .8, '#f2b632', .62); g2.fillStyle = '#3a2430'; for (const s of [-.45, -.06, .32]) g2.fillRect(s, -.32, .16, .94);
+  if (sits) for (const s of [-1, 1]) { g2.save(); g2.translate(s * .34, .1); g2.rotate(s * -.35); disc(0, .1, .24, 'rgb(255 255 255 / .7)', .58 + Math.sin(t * 2.5) * .02); g2.restore(); }
+  disc(0, -.4, .42, '#3a2430'); eyes(0, -.45, d, .18, .13); line('#d8344a', .1, [-.35, -.02], [.35, -.02]); g2.restore();
+}
 function drawBoss(b, t) {
   const x = b.x + .5, y = b.y + .5, d = [Math.sign(b.tx - b.x), 0]; if (!(b.hurt > 0 && Math.floor(t * 14) % 2)) {
-    disc(x, y + .85, .95, 'rgb(0 0 0 / .2)', .2);
+    if (b.kind !== 'matron') disc(x, y + .85, .95, 'rgb(0 0 0 / .2)', .2);
     if (b.kind === 'mayor') { disc(x, y + .5, 1.15 + Math.sin(t * 5) * .05, '#9c3f66', .45); disc(x, y - .05, .72, '#c25b7c', .8); eyes(x, y - .35, d, .27, .19); g2.fillStyle = '#2a1f2d'; g2.fillRect(x - .5, y - .92, 1, .12); g2.fillRect(x - .32, y - 1.35, .64, .48); g2.fillStyle = '#ffc35c'; g2.fillRect(x - .32, y - 1.02, .64, .1); line('#5a1f3a', .07, [x - .25, y + .15], [x, y + .25], [x + .25, y + .15]); }
-    else if (b.kind === 'matron') { for (const s of [-1, 1]) disc(x + s * .75, y - .45, .6, 'rgb(255 255 255 / .65)', .28 + Math.abs(Math.sin(t * 35)) * .12); disc(x, y + .15, .8, '#f2b632', .62); g2.fillStyle = '#3a2430'; for (const s of [-.45, -.06, .32]) g2.fillRect(x + s, y - .32, .16, .94); disc(x, y - .4, .42, '#3a2430'); eyes(x, y - .45, d, .18, .13); line('#d8344a', .1, [x - .35, y - .02], [x + .35, y - .02]); }
+    else if (b.kind === 'matron') queen(b, x, y, t);
     else { const up = b.up === undefined ? 1 : Math.min(1, (t - b.up) / .6), full = Math.max(0, 1 - b.t / (b.span || 2)); puffball(x, y + .85, b.r * 1.08 * (.25 + .75 * up), t, full); }
   }
   const bx = cam.on ? cam.x + cam.w / 2 - 3.5 : MX - 3, by = cam.on ? cam.y + .15 : .3; g2.fillStyle = '#2a1f2d'; g2.fillRect(bx, by, 7, .4); g2.fillStyle = '#d8344a'; g2.fillRect(bx + .06, by + .06, 6.88 * b.hp / b.max, .28);
@@ -494,13 +503,27 @@ const soundButtons = () => btn('sound', `Sound: ${soundOn ? 'on' : 'off'}`) + bt
 const flip = (a) => { if (a === 'sound') soundOn = !soundOn; else musicOn = !musicOn; $(`#box [data-a=${a}]`).textContent = a === 'sound' ? `Sound: ${soundOn ? 'on' : 'off'}` : `Music: ${musicOn ? 'on' : 'off'}`; };
 function menu() {
   duel = null; trial = false; clearTimeout(leaving); const l = topLevel();
-  show(`<h1>The Prickly Gardener</h1><p class="by">Made by a human and AI</p><p>A hungry hedgehog looks after the garden. Fill its belly with seeds and save the garden from slugs and other pests before they eat it all. Burst diamonds to clear the mushrooms and find the hidden burrow.${store.get(slot('coins')) ? ` Most energy so far (${MODES[mode].name.toLowerCase()}): ${store.get(slot('coins'))}.` : ''}</p><div class="menu">${l ? btn('continue', `Continue: ${l + 1}. ${LEVELS[l].name} (${MODES[mode].name.toLowerCase()})`) : ''}${btn('new', 'New game')}${isTouch() ? '' : btn('duel', 'Two-player duel')}${btn('help', 'How to play')}${soundButtons()}${store.get('tester') ? btn('rooms', 'Test a room') : ''}${isTouch() ? btn('exit', 'Exit game') : ''}</div>${isTouch() && !canFill() && !installed() ? '<p class="tip">For full screen, tap Share and then Add to Home Screen.</p>' : ''}`);
+  show(`<h1>The Prickly Gardener</h1><p class="by">Made by a human and AI</p><p>A hungry hedgehog looks after the garden. Fill its belly with seeds and save the garden from slugs and other pests before they eat it all. Burst diamonds to clear the mushrooms and find the hidden burrow.${store.get(slot('coins')) ? ` Most energy so far (${MODES[mode].name.toLowerCase()}): ${store.get(slot('coins'))}.` : ''}</p><div class="menu">${l ? btn('continue', `Continue: ${l + 1}. ${LEVELS[l].name} (${MODES[mode].name.toLowerCase()})`) : ''}${btn('new', 'New game')}${isTouch() ? '' : btn('duel', 'Two-player duel')}${btn('help', 'How to play')}${btn('share', 'Share the game')}${soundButtons()}${store.get('tester') ? btn('rooms', 'Test a room') : ''}${isTouch() ? btn('exit', 'Exit game') : ''}</div>${isTouch() && !canFill() && !installed() ? '<p class="tip">For full screen, tap Share and then Add to Home Screen.</p>' : ''}`);
+}
+// Sharing: the phone's own share sheet, elsewhere the link is copied. Only the number of shares is counted, on a free counter under a random name, and only testers see it.
+// The request says nothing about the player or the game. Copies of the game elsewhere do not count.
+const HOME = 'https://dzilinec.github.io/prickly-gardener/', TALLY = 'https://abacus.jasoncameron.dev', KEY = 'f162ebeb2e26cd49/0afae7006933';
+const tally = () => { if (location.href.startsWith(HOME)) fetch(`${TALLY}/hit/${KEY}`, { mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', keepalive: true }).catch(() => {}); };
+async function share() {
+  const b = $('#box [data-a=share]'), say = (t) => { if (b) b.textContent = t; };
+  if (isTouch() && navigator.share) { try { await navigator.share({ title: 'The Prickly Gardener', text: 'Help a hungry hedgehog save its garden!', url: HOME }); } catch (e) { if (e.name === 'AbortError') return; return copy(say); } tally(); return say('Thank you!'); }
+  return copy(say);
+}
+async function copy(say) { try { await navigator.clipboard.writeText(HOME); } catch { return say(HOME.slice(8, -1)); } tally(); say('Link copied. Thank you!'); }
+async function shares() {
+  let n = 'not available now'; try { const r = await fetch(`${TALLY}/get/${KEY}`, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); if (r.status === 404) n = 0; else if (r.ok) n = (await r.json()).value; } catch { /* offline or blocked */ }
+  const e = $('#shares'); if (e) e.textContent = `Shared so far: ${n}`;
 }
 // Leaves the game. A page may not always close itself, so it says good night first, then tries to close and else goes back to where the player came from.
 let leaving = 0;
 // For testing: open the page with ?test at the end of the address and the menu offers every room. Nothing played this way is saved. ?test=off hides it again.
 let trial = false; const TEST = new URLSearchParams(location.search).get('test'); if (TEST !== null) store.set('tester', TEST === 'off' ? 0 : 1);
-function rooms() { show(`<h2>Test a room</h2><p>Nothing is saved here. Your real game stays as it is.</p><div class="menu">${btn('level', `Difficulty: ${MODES[mode].name}`)}${LEVELS.map((l, i) => btn('room' + i, `${i + 1}. ${l.name}`)).join('')}${btn('menu', 'Back')}</div>`); }
+function rooms() { show(`<h2>Test a room</h2><p>Nothing is saved here. Your real game stays as it is.</p><p id="shares">Shared so far: ...</p><div class="menu">${btn('level', `Difficulty: ${MODES[mode].name}`)}${LEVELS.map((l, i) => btn('room' + i, `${i + 1}. ${l.name}`)).join('')}${btn('menu', 'Back')}</div>`); shares(); }
 function leave() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   show(`<h2>Good night!</h2><p>The hedgehog is asleep in its burrow. The rooms you finished are saved.</p><p>If the game does not close by itself, you can close it now.</p><div class="menu">${btn('menu', 'Wake it up')}</div>`);
@@ -509,7 +532,7 @@ function leave() {
 function choose() { show(`<h2>Choose difficulty</h2><div class="menu">${Object.entries(MODES).map(([k, m]) => btn(k, `${m.name}<small>${m.about}</small>`)).join('')}${btn('menu', 'Back')}</div>`); $(`[data-a=${mode}]`).focus(); }
 function play(m) { mode = m; store.set('mode', Object.keys(MODES).indexOf(m) + 1); begin(0); }
 const KEYS = `<dt>Arrows</dt><dd>Move. Tap the same arrow twice and hold it to sprint until the hedgehog runs out of breath.</dd><dt>Space</dt><dd>Plant a diamond</dd><dt>X</dt><dd>Set off a diamond, if you have the trigger</dd><dt>P / Esc</dt><dd>Pause</dd><dt>M</dt><dd>All sound on or off</dd><dt>N</dt><dd>Music on or off</dd><dt>Duel</dt><dd>Red: WASD, Space, E. Blue: arrows, Enter, right Shift.</dd>`, FINGERS = `<dt>Left thumb</dt><dd>Press the upper, lower, left or right part of the ring to walk that way. Push out of the ring to sprint until the hedgehog runs out of breath.</dd><dt>Diamond</dt><dd>Plant a diamond</dd><dt>Flame</dt><dd>Set off a diamond, once you have the trigger</dd>`;
-function help() { show(`<h2>How to play</h2><dl>${isTouch() ? FINGERS : KEYS}</dl><dl><dt>Energy</dt><dd>A seed gives 1, a flower 2, a pest you beat ${PREY}, a boss hit ${PURSE}. Pests eaten by the ladybird bring nothing. Finishing a room early brings a few more. If you run out, the wand soon helps you.</dd><dt>Time</dt><dd>Near the end a snake crawls to the burrow and coils up on it. Drive it off with a diamond, or let it follow the big butterfly, which also brings ${GRACE} seconds. At zero you lose a life.</dd><dt>Wasps</dt><dd>They sting, but do not harm the garden, so you need not beat them. They come and go, and sometimes sit down for a while. A bee chases them away, and all of them flee from the big butterfly.</dd><dt>The Great Puffball</dt><dd>It swells up and puffs out spores that grow into little puffballs. Trample them while they sleep. Once their eyes are open, their dust takes ${PUFF.cost} energy, or a life if you have less. Diamonds clear them, and so does rolling. Roll into a big pest to hurt it.</dd><dt>Diamonds</dt><dd>Making one takes ${PRICE} energy.</dd><dt>Bonuses</dt><dd>More diamonds at a time, longer reach, speed, all of them for ${BONUS_TIME} seconds, trigger for ${REMOTE} seconds, rolling, extra life</dd><dt>Seeds</dt><dd>Eat two thirds of them for ${PURSE} energy. Every 300 seeds, counted across all levels, earn an extra life. Slugs, snails and beetles eat them too.</dd><dt>Finds</dt><dd>A burst mushroom may hide seeds or flowers. A puddle is a drink: step in and your breath is full again. A roll bonus makes the hedgehog roll in the arrow direction for a few seconds, and it beats any pest it touches.</dd><dt>Flowers</dt><dd>Seeds left in a finished room grow into flowers. Before the next room you can go back and pick them. A flower counts as two seeds, and the whole bunch earns ${PURSE} energy.</dd><dt>Ladybird</dt><dd>Your red helper. She eats the pests she meets and squirts spiders. She never hurts you, but a blast kills her.</dd></dl><br><div class="menu">${btn('menu', 'Back')}</div>`); }
+function help() { show(`<h2>How to play</h2><dl>${isTouch() ? FINGERS : KEYS}</dl><dl><dt>Energy</dt><dd>A seed gives 1, a flower 2, a pest you beat ${PREY}, a boss hit ${PURSE}. Pests eaten by the ladybird bring nothing. Finishing a room early brings a few more. If you run out, the wand soon helps you.</dd><dt>Time</dt><dd>Near the end a snake crawls to the burrow and coils up on it. Drive it off with a diamond, or let it follow the big butterfly, which also brings ${GRACE} seconds. At zero you lose a life.</dd><dt>Wasps</dt><dd>They sting, but do not harm the garden, so you need not beat them. They come and go, and sometimes sit down for a while. A bee chases them away, and all of them flee from the big butterfly.</dd><dt>The Queen Wasp</dt><dd>She roams the meadow and now and then sits down to rest. That is the best moment for a diamond.</dd><dt>The Great Puffball</dt><dd>It swells up and puffs out spores that grow into little puffballs. Trample them while they sleep. Once their eyes are open, their dust takes ${PUFF.cost} energy, or a life if you have less. Diamonds clear them, and so does rolling. Roll into a big pest to hurt it.</dd><dt>Diamonds</dt><dd>Making one takes ${PRICE} energy.</dd><dt>Bonuses</dt><dd>More diamonds at a time, longer reach, speed, all of them for ${BONUS_TIME} seconds, trigger for ${REMOTE} seconds, rolling, extra life</dd><dt>Seeds</dt><dd>Eat two thirds of them for ${PURSE} energy. Every 300 seeds, counted across all levels, earn an extra life. Slugs, snails and beetles eat them too.</dd><dt>Finds</dt><dd>A burst mushroom may hide seeds or flowers. A puddle is a drink: step in and your breath is full again. A roll bonus makes the hedgehog roll in the arrow direction for a few seconds, and it beats any pest it touches.</dd><dt>Flowers</dt><dd>Seeds left in a finished room grow into flowers. Before the next room you can go back and pick them. A flower counts as two seeds, and the whole bunch earns ${PURSE} energy.</dd><dt>Ladybird</dt><dd>Your red helper. She eats the pests she meets and squirts spiders. She never hurts you, but a blast kills her.</dd></dl><br><div class="menu">${btn('menu', 'Back')}</div>`); }
 function begin(l) { duel = null; run = { level: l, lives: MODES[mode].lives, score: 0, fed: 0, feasts: 0, kit: fresh(MODES[mode]) }; intro(); }
 function intro() {
   const l = LEVELS[room()]; load(newRoom()); const title = `<h2>${room() + 1}. ${l.name}</h2>`;
@@ -539,9 +562,9 @@ function finish() {
   show(`<h2>Game over</h2><p>${game.timeup ? 'Time is up. ' : ''}You had ${purse} energy.</p><div class="menu">${btn('again', 'Replay this level')}${btn('menu', 'Main menu')}</div>`);
 }
 function pause() { if (paused || game.result) return; show(`<h2>Paused</h2>${duel ? '' : status()}<div class="menu">${btn('go', 'Resume')}${btn('menu', 'Main menu')}${soundButtons()}</div>`); }
-const ACT = { menu, help, rooms, level: () => { const k = Object.keys(MODES); mode = k[(k.indexOf(mode) + 1) % k.length]; rooms(); }, ...Object.fromEntries(LEVELS.map((_, i) => ['room' + i, () => { trial = true; begin(i); }])), exit: leave, sound: () => flip('sound'), music: () => flip('music'), go, new: choose, easy: () => play('easy'), normal: () => play('normal'), hard: () => play('hard'), continue: () => begin(topLevel()), again: () => begin(run.level), retry: () => { if (run.visit !== undefined && !plots.all()[run.visit]) { delete run.visit; return intro(); } load(newRoom()); go(); }, onward: () => { delete run.visit; intro(); }, ...Object.fromEntries(LEVELS.map((_, i) => ['visit' + i, () => { run.visit = i; intro(); }])), duel: () => { duel = { wins: [0, 0] }; duelRound(); }, round: duelRound };
+const ACT = { menu, help, share, rooms, level: () => { const k = Object.keys(MODES); mode = k[(k.indexOf(mode) + 1) % k.length]; rooms(); }, ...Object.fromEntries(LEVELS.map((_, i) => ['room' + i, () => { trial = true; begin(i); }])), exit: leave, sound: () => flip('sound'), music: () => flip('music'), go, new: choose, easy: () => play('easy'), normal: () => play('normal'), hard: () => play('hard'), continue: () => begin(topLevel()), again: () => begin(run.level), retry: () => { if (run.visit !== undefined && !plots.all()[run.visit]) { delete run.visit; return intro(); } load(newRoom()); go(); }, onward: () => { delete run.visit; intro(); }, ...Object.fromEntries(LEVELS.map((_, i) => ['visit' + i, () => { run.visit = i; intro(); }])), duel: () => { duel = { wins: [0, 0] }; duelRound(); }, round: duelRound };
 $('#box').addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') e.target.closest('button')?.focus({ preventScroll: true }); }); // only one button is ever lit
-$('#box').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const A = window.AudioContext || window.webkitAudioContext; if (!ac && A) ac = new A({ latencyHint: 'balanced' }); if (ac && ac.state === 'suspended') ac.resume(); if (b.dataset.a !== 'exit') wide(); ACT[b.dataset.a](); });
+$('#box').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const A = window.AudioContext || window.webkitAudioContext; if (!ac && A) ac = new A({ latencyHint: 'balanced' }); if (ac && ac.state === 'suspended') ac.resume(); if (b.dataset.a !== 'exit' && b.dataset.a !== 'share') wide(); ACT[b.dataset.a](); });
 
 /* ---- Keyboard ---- */
 const ARROWS = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }, WASD = { KeyD: [1, 0], KeyA: [-1, 0], KeyS: [0, 1], KeyW: [0, -1] };

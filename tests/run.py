@@ -25,7 +25,7 @@ def audio(w):
     p=subprocess.Popen([ch,'--headless','--disable-gpu','--remote-debugging-port=0',f'--user-data-dir={T}/prof_a{w}',f'http://127.0.0.1:{v.server_port}/audio.html#{w}'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     ev.wait(50);p.terminate();v.shutdown();return res[0] if res else f'audio {w} TIMEOUT'
 with cf.ThreadPoolExecutor(4) as ex:
-    f=[ex.submit(go,a,0) for a in['unit.html']+[f'fuzz.html#{m},{w}' for m in('easy','normal','hard') for w in(0,1)]]+[ex.submit(audio,w) for w in(0,1,2)]+[ex.submit(go,a,1) for a in sys.argv[1:]]
+    f=[ex.submit(go,a,0) for a in['unit.html']+[f'fuzz.html#{m},{w}' for m in('easy','normal','hard') for w in(0,1)]]+[ex.submit(audio,w) for w in range(13)]+[ex.submit(go,a,1) for a in sys.argv[1:]]
     o=[x.result() for x in f]
 u=o[0].split('\n');bad=[l for l in u if 'FAIL' in l or 'NO OUTPUT' in l];print('ok:',sum(l.startswith('ok') for l in u),'failed:',len(bad));print('\n'.join(l for l in u if not l.startswith('ok')));print('\n'.join(x for x in o[1:] if x))
 if sys.argv[1:]:print('screenshots in',T)

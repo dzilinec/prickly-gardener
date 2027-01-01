@@ -166,7 +166,7 @@ class Game {
     const p = this.players[0]; b.hurt = Math.max(0, b.hurt - dt); b.t -= dt; const rage = 1 + (1 - b.hp / b.max) * .6; const v0 = this.mode.speed;
     const go = (v) => { const dx = b.tx - b.x, dy = b.ty - b.y, l = Math.hypot(dx, dy), s = Math.min(l, v * rage * v0 * dt); if (l > .01) { b.x += dx / l * s; b.y += dy / l * s; } return l < .05; }; // the boss walks over diamonds; a blast hurts it like anybody else
     if (b.kind === 'mayor') { if (b.t <= 0) { b.t = 1.2; b.tx = p.x; b.ty = p.y; } go(1.1); }        // crawls after the player, over everything
-    else if (b.kind === 'matron') { if (go(3) && b.t <= 0) { b.t = .8; b.tx = b.x < MX ? W - 3 : 2; b.ty = this.rnd() < .5 ? Math.round(p.y) : 1 + Math.floor(this.rnd() * (H - 2)); if (this.foes.length < 4 && this.grid[id(Math.round(b.x), Math.round(b.y))] !== STUMP && this.rnd() < .35) this.spawn('wasp', Math.round(b.x), Math.round(b.y), true); } } // sweeps across the meadow
+    else if (b.kind === 'matron') this.buzz(b, dt, rage, v0);
     else {                                                                                               // swells up, then puffs out spores that grow into little puffballs
       b.span ??= b.t; if (b.t <= 0) {
         b.n = (b.n || 0) + 1; b.span = b.t = PUFF.swell / rage / v0; this.emit('puff', b.x, b.y);
@@ -177,6 +177,26 @@ class Game {
       b.r = .8 + .35 * Math.max(0, 1 - b.t / b.span);
       if ((b.gift = (b.gift ?? 4) - dt) <= 0) { b.gift = 1; if (!p.roll && !this.gifts.some((o) => o.kind === 'roll')) { const d = this.distances(Math.round(p.x), Math.round(p.y)), near = []; for (let i = 0; i < N; i++) if (d[i] >= 2 && d[i] <= 7 && this.grid[i] === EMPTY && !this.burrowAt(...xy(i)) && !this.gifts.some((o) => id(o.x, o.y) === i) && Math.hypot(xy(i)[0] - b.x, xy(i)[1] - b.y) > 1.8) near.push(i); if (near.length) { const [x, y] = xy(this.pick(near)); this.gifts.push({ x, y, kind: 'roll', safe: CLOUD + .1 }); b.gift = PUFF.roll; } } } // rolling is the natural defence here, so the bonus keeps coming
     }
+  }
+  // The queen wasp roams the meadow in loose curves, as a real wasp does. Now and then she sits down for a while, which makes her an easy target; a young wasp may fly up with her when she leaves.
+  buzz(b, dt, rage, v0) {
+    b.turn ??= this.rnd() * 6; b.fly ??= 5 + this.rnd() * 3; b.leg ??= 0; b.rest ??= 0; b.lift ??= 1;
+    if (b.rest > 0) {
+      b.lift = Math.max(0, b.lift - dt * 3); if (b.hurt > 0) b.rest = 0; else b.rest -= dt; if (b.rest > 0) return;
+      b.rest = 0; b.land = false; b.leg = 0; b.fly = 6 + this.rnd() * 4; const x = Math.round(b.x), y = Math.round(b.y); if (this.foes.length < 4 && this.grid[id(x, y)] === EMPTY && !this.ballAt(x, y) && this.rnd() < .6) this.spawn('wasp', x, y, true);
+    }
+    const p = this.players[0]; b.fly -= dt; b.leg -= dt;
+    if (!b.land && b.fly <= 0) { // looks for a free place neither too close to the player nor too far, if possible one the player can walk to
+      const walk = this.distances(Math.round(p.x), Math.round(p.y)), free = []; for (let i = 0; i < N; i++) { const [x, y] = xy(i), d = Math.hypot(x - p.x, y - p.y); if (this.grid[i] === EMPTY && d > 2.5 && d < 7 && !this.ballAt(x, y) && !this.burrowAt(x, y)) free.push([x, y]); }
+      const open = free.filter(([x, y]) => walk[id(x, y)] >= 0); if (free.length) { [b.tx, b.ty] = this.pick(open.length ? open : free); b.land = true; } else b.fly = 1;
+    }
+    let dx = b.tx - b.x, dy = b.ty - b.y, far = Math.hypot(dx, dy);
+    if (!b.land && (b.leg <= 0 || far < 1.3)) { do { b.tx = 2.5 + this.rnd() * (W - 6); b.ty = 2.5 + this.rnd() * (H - 6); } while (Math.hypot(b.tx - b.x, b.ty - b.y) < 4); b.leg = 2 + this.rnd() * 2; dx = b.tx - b.x; dy = b.ty - b.y; far = Math.hypot(dx, dy); }
+    if (b.land && far < .1) { b.rest = 4.5 / rage; b.x = b.tx; b.y = b.ty; return; }
+    b.lift = b.land && far < 1.5 ? Math.max(.25, far / 1.5) : Math.min(1, b.lift + dt * 2);
+    const near = b.land && far < 2.5, sway = near ? 0 : Math.sin(this.clock * 2.3) * .7 + Math.sin(this.clock * 5.1) * .35, want = Math.atan2(dy, dx) + sway, off = Math.atan2(Math.sin(want - b.turn), Math.cos(want - b.turn)), most = (near ? 9 : 3.2) * rage * dt;
+    b.turn += Math.max(-most, Math.min(most, off)); const v = Math.min(3 * rage * v0 * (1 + .25 * Math.sin(this.clock * 1.7)), near ? .5 + far * 1.6 : 99), step = b.land ? Math.min(far, v * dt) : v * dt;
+    b.x = Math.max(1, Math.min(W - 2, b.x + Math.cos(b.turn) * step)); b.y = Math.max(1, Math.min(H - 2, b.y + Math.sin(b.turn) * step));
   }
   // Spores land and grow. A small puffball is simply trampled; a ripe one bursts into dust that costs energy, or a life if there is none left. A blast or rolling clears it.
   sprout(dt) {

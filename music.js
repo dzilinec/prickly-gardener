@@ -1,14 +1,25 @@
 'use strict';
 /* Own simple tunes and burst sounds, synthesised without samples.
-   Each tune is rendered once into a buffer and then only looped, so playing it costs next to nothing. */
-const _ = null;
-// Eight bars of eighth notes, in semitones above the root; one chord per bar.
+   Each tune is rendered into a buffer when its room opens and then only looped, so playing it costs next to nothing. */
+// One tune for every room, in the order of the rooms, and the last one for the duel. Each has eight bars of eighth notes, in semitones above the root ('.' rests),
+// with one chord per bar ('m' is minor). The style sets the drums, the bass and the sound of the melody.
+const tune = (bpm, root, style, chords, lead) => ({ bpm, root, style, chords: chords.split(' ').map((c) => parseInt(c, 10)), minor: chords.split(' ').map((c) => c.endsWith('m')), lead: lead.split(' ').filter((n) => n !== '|').map((n) => (n === '.' ? null : +n)) });
 const TUNES = [
-  { bpm: 126, root: 130.81, chords: [0, 7, 9, 5, 0, 7, 9, 5], minor: [0, 0, 1, 0, 0, 0, 1, 0], lead: [12, _, 7, _, 9, 7, 4, _, 2, _, 4, 7, _, 4, 2, _, 0, _, 4, _, 9, _, 7, 4, 5, _, 9, 7, 5, 4, 2, _, 12, _, 7, _, 9, 7, 4, _, 2, 4, 7, _, 11, _, 7, _, 9, _, 12, 11, 9, _, 4, _, 5, 4, 2, _, 0, _, _, _] },
-  { bpm: 116, root: 110, chords: [0, 8, 3, 10, 0, 8, 3, 10], minor: [1, 0, 0, 0, 1, 0, 0, 0], lead: [7, _, _, 3, 5, _, 7, _, 8, _, 7, _, 3, _, _, _, 7, _, 10, _, 7, 5, 3, _, 5, _, 2, _, 5, _, _, _, 7, _, _, 3, 5, _, 7, _, 8, _, 12, _, 10, 8, 7, _, 10, _, 7, _, 3, _, 5, _, 2, _, 5, _, 2, _, _, _] },
-  { bpm: 120, root: 146.83, chords: [0, 5, 0, 10, 0, 5, 3, 10], minor: [1, 0, 1, 0, 1, 0, 0, 0], lead: [0, _, 3, _, 7, _, _, _, 9, _, 7, 5, _, _, _, _, 0, _, 3, _, 7, _, 10, _, 9, _, 5, _, 2, _, _, _, 12, _, 10, _, 7, _, 3, _, 5, _, 9, _, 12, _, _, _, 10, _, 7, _, 3, _, 7, _, 5, _, 2, _, -2, _, _, _] },
+  tune(126, 130.81, 'march', '0 7 9m 5 0 7 9m 5', '12 . 7 . 9 7 4 . | 2 . 4 7 . 4 2 . | 0 . 4 . 9 . 7 4 | 5 . 9 7 5 4 2 . | 12 . 7 . 9 7 4 . | 2 4 7 . 11 . 7 . | 9 . 12 11 9 . 4 . | 5 4 2 . 0 . . .'), // The Clearing
+  tune(132, 116.54, 'hop', '0 5 0 7 0 5 7 0', '0 . 4 . 7 . 4 . | 9 . 5 . 12 . 9 . | 7 . 4 7 . 4 0 . | 2 . -1 2 7 . . . | 0 . 4 . 7 . 12 . | 9 12 9 5 . 9 . . | 11 . 7 . 2 4 5 2 | 4 . 0 . 0 . . .'), // Behind the Fence
+  tune(104, 98, 'soft', '0 9m 5 7 0 4m 5 7', '7 . . 4 . 0 4 . | 9 . . 7 4 . . . | 5 . 9 . 12 . 9 . | 7 . . 11 . . 14 . | 12 . . 7 . 4 7 . | 11 . . 7 . 4 . . | 9 . 7 5 . 4 5 . | 2 . . -1 2 . . .'), // Old Orchard
+  tune(112, 98, 'stomp', '0m 0m 5m 0m 8 7 0m 7', '0 . 0 . 3 . 2 0 | 7 . . 6 7 . . . | 8 . 8 . 12 . 8 5 | 7 . 3 . 0 . . . | 8 . 12 . 15 . 12 8 | 7 . 11 . 14 . . . | 12 . 10 8 7 . 3 . | 2 . -1 . 2 . . .'), // Mayor Slug
+  tune(116, 110, 'march', '0m 8 3 10 0m 8 3 10', '7 . . 3 5 . 7 . | 8 . 7 . 3 . . . | 7 . 10 . 7 5 3 . | 5 . 2 . 5 . . . | 7 . . 3 5 . 7 . | 8 . 12 . 10 8 7 . | 10 . 7 . 3 . 5 . | 2 . 5 . 2 . . .'), // Wet Meadow
+  tune(122, 123.47, 'soft', '0 2 5 0 9m 2 5 7', '4 7 . 12 . 7 4 . | 6 9 . 14 . 9 6 . | 5 9 . 12 . 9 5 . | 7 . 4 . 0 . . . | 12 . 9 . 4 . 9 . | 14 . 9 . 6 . 9 . | 12 . 9 7 5 . 9 . | 11 . 7 . 2 . . .'), // The Ford
+  tune(138, 110, 'hop', '0m 0m 5m 5m 0m 0m 7 0m', '0 . . 12 . . 0 . | 3 . 0 . 7 . . . | 5 . . 17 . . 5 . | 8 . 5 . 12 . . . | 12 . 10 . 7 . 3 . | 7 . 3 . 0 . 3 . | 2 . 7 . 11 . 7 . | 12 . 7 . 0 . . .'), // Frog Maze
+  tune(148, 123.47, 'chase', '0m 1 0m 10 5m 8 7 7', '12 11 12 . 7 . 3 . | 13 12 13 . 8 . 5 . | 12 11 12 . 15 . 12 . | 14 . 10 . 5 . 2 . | 8 7 8 . 12 . 17 . | 15 14 15 . 12 . 8 . | 14 13 14 . 11 . 7 . | 11 . 14 . 11 7 5 2'), // Queen Wasp
+  tune(120, 146.83, 'march', '0m 5 0m 10 0m 5 3 10', '0 . 3 . 7 . . . | 9 . 7 5 . . . . | 0 . 3 . 7 . 10 . | 9 . 5 . 2 . . . | 12 . 10 . 7 . 3 . | 5 . 9 . 12 . . . | 10 . 7 . 3 . 7 . | 5 . 2 . -2 . . .'), // Among the Roots
+  tune(126, 103.83, 'hop', '0m 5m 7 0m 8 3 5m 7', '7 . 8 7 . 3 . . | 8 . 10 8 . 5 . . | 11 . 12 11 . 7 . . | 12 . . 7 . . 3 . | 12 . 8 . 3 . 8 . | 10 . 7 . 3 . 7 . | 8 . 5 . 0 . 5 . | 2 . 5 . 11 . . .'), // Four Burrows
+  tune(92, 110, 'soft', '0m 5 0m 5 8 10 0m 0m', '7 . . . 10 . 14 . | 12 . . . 9 . . . | 7 . . . 3 . 7 . | 9 . . 5 . . . . | 12 . . . 15 . 12 . | 14 . . 10 . . 5 . | 7 . . 3 . . 2 . | 0 . . . . . . .'), // Moonlit Pond
+  tune(138, 110, 'chase', '0m 8 10 0m 5m 8 7 7', '0 . 3 . 7 . 12 . | 15 . 12 . 8 . 12 . | 14 . 10 . 5 . 10 . | 12 . 7 . 3 . 7 . | 17 . 12 . 8 . 12 . | 15 . 14 12 . 8 . . | 14 . 11 . 7 . 11 . | 14 . 12 11 . 7 . .'), // The Great Puffball
+  tune(140, 130.81, 'chase', '0 0 5 0 7 5 0 7', '7 7 . 7 12 . 7 . | 4 4 . 4 7 . 4 . | 9 9 . 9 12 . 9 . | 7 . 4 . 0 . . . | 11 . 7 . 14 . 11 . | 12 . 9 . 5 . 9 . | 7 . 12 . 16 . 12 . | 14 . 11 . 7 . . .'), // Duel
 ];
-const hertz = (root, n) => root * 2 ** (n / 12);
+const LOUD = .075, hertz = (root, n) => root * 2 ** (n / 12);
 
 // Renders one tune and folds its fading tail back onto the start, so the loop has no seam.
 async function renderTune(tune, rate) {
@@ -21,14 +32,31 @@ async function renderTune(tune, rate) {
   const left = pan(-.45, out), right = pan(.45, out);
   for (let i = 0; i < 64; i++) {
     const t = i * beat / 2, bar = i >> 3, c = tune.chords[bar], m = tune.lead[i];
-    if (m !== null) { const f = hertz(tune.root * 4, m); note('triangle', f, t, beat * .9, .34, [out, echo]); note('square', f, t, beat * .5, .07, [out, echo]); }
-    note('triangle', hertz(tune.root / 2, c > 7 ? c - 12 : c) * (i % 2 ? 2 : 1), t, beat * .45, .4, [out]);
-    if (i % 4 === 2) [c, c + (tune.minor[bar] ? 3 : 4), c + 7].forEach((n, k) => note('sawtooth', hertz(tune.root * 2, n > 12 ? n - 12 : n), t, beat * .5, .05, [k % 2 ? left : right, echo]));
-    if (i % 2 === 0) note('sine', 140, t, .16, .55, [out]).frequency.exponentialRampToValueAtTime(48, t + .09); else tick(t, .06, .16);
-    if (i % 4 === 2) tick(t, .13, .3);
+    const S = tune.style, third = tune.minor[bar] ? 3 : 4, low = hertz(tune.root / 2, c > 7 ? c - 12 : c), chord = [c, c + third, c + 7], off = i % 4 === 2;
+    const kick = (v) => note('sine', 140, t, .16, v, [out]).frequency.exponentialRampToValueAtTime(48, t + .09), stab = (v, long) => chord.forEach((n, k) => note('sawtooth', hertz(tune.root * 2, n > 12 ? n - 12 : n), t, beat * long, v, [k % 2 ? left : right, echo]));
+    if (m !== null) {
+      const f = hertz(tune.root * 4, m);
+      if (S === 'soft') { note('sine', f, t, beat * 2, .36, [out, echo]); note('triangle', f * 2, t, beat * .8, .06, [out, echo]); } // a little bell
+      else if (S === 'hop') { note('triangle', f, t, beat * .5, .36, [out, echo]); note('square', f, t, beat * .25, .09, [out, echo]); } // plucked and short
+      else if (S === 'stomp') { note('triangle', f / 2, t, beat * .9, .34, [out, echo]); note('sawtooth', f / 2, t, beat * .6, .1, [out]); } // a fat tuba
+      else { note('triangle', f, t, beat * .9, .34, [out, echo]); note('square', f, t, beat * .5, .07, [out, echo]); }
+    }
+    if (S === 'soft') {
+      if (i % 4 === 0) note('triangle', low * 2, t, beat * 1.9, .34, [out]); note('triangle', hertz(tune.root * 2, [...chord, c + 12][[0, 2, 1, 2, 3, 2, 1, 2][i % 8]]), t, beat * .8, .1, [i % 2 ? left : right, echo]);
+      if (i % 8 === 0) kick(.3); if (off) tick(t, .09, .07);
+    } else if (S === 'hop') {
+      if (i % 8 === 0 || i % 8 === 3 || i % 8 === 6) { note('triangle', low * (i % 8 === 6 ? 3 : 2), t, beat * .4, .42, [out]); kick(.35); } if (off) { stab(.05, .25); tick(t, .1, .26); } else if (i % 2) tick(t, .04, .12);
+    } else if (S === 'stomp') {
+      if (i % 2 === 0) { const f = low * (off ? 1.5 : 1); note('triangle', f * 2, t, beat * .7, .4, [out]); note('square', f, t, beat * .5, .1, [out]); } if (i % 4 === 0) kick(.75); else if (off) { stab(.05, .4); tick(t, .16, .32); }
+    } else {
+      note('triangle', low * (i % 2 ? 2 : 1), t, beat * .45, .4, [out]); if (S === 'chase') { note('sawtooth', low * 2, t, beat * .3, .07, [out]); tick(t + beat / 4, .04, .1); }
+      if (off) stab(.05, .5); if (i % 2 === 0) kick(.55); else tick(t, .06, .16); if (off) tick(t, .13, .3);
+    }
   }
   const wet = await ctx.startRendering(), loop = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate: rate });
   for (let k = 0; k < 2; k++) { const s = wet.getChannelData(k), d = loop.getChannelData(k); d.set(s.subarray(0, len)); for (let i = 0; i < tail; i++) d[i] += s[len + i]; }
+  let sum = 0, top = 0; for (let k = 0; k < 2; k++) for (const v of loop.getChannelData(k)) { sum += v * v; top = Math.max(top, Math.abs(v)); } // every room is equally loud
+  const k = Math.min(.95 / top, LOUD / Math.sqrt(sum / len / 2)); for (let c = 0; c < 2; c++) { const d = loop.getChannelData(c); for (let i = 0; i < len; i++) d[i] *= k; }
   return loop;
 }
 
@@ -93,7 +121,7 @@ function cry(rate, voices) {
 const RATE = 44100, PITCHES = [1, .84, 1.16, .93], ready = {}, made = (key, make) => (ready[key] ??= make());
 const cryOf = (k) => made(k, () => cry(RATE, CRIES[k])), blastOf = (i) => made('blast' + i, () => blast(RATE, PITCHES[i]));
 const tuneOf = (n) => made('tune' + n, () => renderTune(TUNES[n], RATE).catch(() => { delete ready['tune' + n]; return null; }));
-(function prepare(jobs) { if (jobs.length) setTimeout(async () => { try { await jobs.shift()(); } catch { /* made later, when needed */ } prepare(jobs); }, 25); })([...PITCHES.map((_, i) => () => blastOf(i)), ...Object.keys(CRIES).map((k) => () => cryOf(k)), ...TUNES.map((_, n) => () => tuneOf(n))]);
+(function prepare(jobs) { if (jobs.length) setTimeout(async () => { try { await jobs.shift()(); } catch { /* made later, when needed */ } prepare(jobs); }, 25); })([...PITCHES.map((_, i) => () => blastOf(i)), ...Object.keys(CRIES).map((k) => () => cryOf(k)), () => tuneOf(0)]);
 
 function makePlayer(ctx, out) {
   const guard = ctx.createDynamicsCompressor(), music = ctx.createGain(), tunes = [], blasts = PITCHES.map((_, i) => blastOf(i)); let want = -1, speed = 1, source = null, playing = -1, turn = 0, loud = false;
@@ -105,7 +133,10 @@ function makePlayer(ctx, out) {
     // Called every frame; touches the audio graph only when something really changes.
     play(n, on, fast) {
       const s = fast ? 1.08 : 1; if (s !== speed) { speed = s; if (source) source.playbackRate.value = s; }
-      if (n !== want) { want = n; if (!tunes[n]) tunes[n] = tuneOf(n).then((b) => { tunes[n] = b; start(); }); start(); }
+      if (n !== want) { // a tune takes about 5 MB, so only the one for this room is kept
+        want = n; if (source) { source.stop(); source = null; playing = -1; } TUNES.forEach((_, k) => { if (k !== n) { delete tunes[k]; delete ready['tune' + k]; } });
+        if (!tunes[n]) tunes[n] = tuneOf(n).then((b) => { if (want === n) { tunes[n] = b; start(); } }); start();
+      }
       if (on !== loud) { loud = on; music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime(on ? .6 : 0, ctx.currentTime, .05); }
     },
     cry(kind, t, v = .75) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = cryOf(CRIES[kind] ? kind : 'spider'); g.gain.value = v; s.connect(g); g.connect(guard); s.start(t); },

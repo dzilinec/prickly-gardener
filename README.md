@@ -20,7 +20,7 @@ You can also download the project and open `index.html`. There is nothing to ins
 
 On a phone or tablet, press the ring on the left to move and use the button to plant. The garden fills the screen and the picture follows the hedgehog. On an iPhone, tap Share and then Add to Home Screen to play without the browser bars. Touch play has not been tested on many devices yet, so reports are welcome.
 
-The game has no ads, no accounts and no tracking. Progress is stored only in your browser.
+The game has no ads and no accounts, and it does not track players. Progress is stored only in your browser. The one thing counted is how many times the game was shared: after you share it, the game sends one request to the free counter [Abacus](https://abacus.jasoncameron.dev), which adds one to a number. The game sends no details about you, though the counter's server sees your internet address, as any server does.
 
 ## Changing the game
 
