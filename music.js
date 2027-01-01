@@ -57,7 +57,7 @@ async function renderTune(tune, rate) {
   if (tune.buzz) for (let bar = 0; bar < 8; bar += 2) {
     const t = bar * 4 * beat, long = 7 * beat, c = tune.chords[bar], f = hertz(tune.root * 2, c > 7 ? c - 12 : c), body = ctx.createBiquadFilter(), v = ctx.createGain(), side = ctx.createStereoPanner(), shake = ctx.createOscillator(), depth = ctx.createGain(), from = bar % 4 ? .8 : -.8;
     body.type = 'bandpass'; body.frequency.value = 1000; body.Q.value = .6; shake.frequency.value = 27; depth.gain.value = f * .04; shake.connect(depth); shake.start(t); shake.stop(t + long);
-    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.17, t + long * .5); v.gain.linearRampToValueAtTime(0, t + long); side.pan.setValueAtTime(from, t); side.pan.linearRampToValueAtTime(-from, t + long);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.34, t + long * .5); v.gain.linearRampToValueAtTime(0, t + long); side.pan.setValueAtTime(from, t); side.pan.linearRampToValueAtTime(-from, t + long);
     for (const q of [1, 1.012]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * q * .96, t); o.frequency.linearRampToValueAtTime(f * q * 1.05, t + long * .45); o.frequency.linearRampToValueAtTime(f * q * .92, t + long); depth.connect(o.frequency); o.connect(body); o.start(t); o.stop(t + long); }
     body.connect(v); v.connect(side); side.connect(out);
   }

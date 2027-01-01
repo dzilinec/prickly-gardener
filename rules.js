@@ -182,17 +182,17 @@ class Game {
   buzz(b, dt, rage, v0) {
     b.turn ??= this.rnd() * 6; b.fly ??= 5 + this.rnd() * 3; b.leg ??= 0; b.rest ??= 0; b.lift ??= 1;
     if (b.rest > 0) {
-      b.lift = Math.max(0, b.lift - dt * 3); if (b.hurt > 0) b.rest = 0; else b.rest -= dt; if (b.rest > 0) return;
+      b.lift = Math.max(0, b.lift - dt * 3); b.sat += dt; if (b.hurt > 0) b.rest = 0; else if (b.sat > 10 || !this.balls.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < 2.3)) b.rest -= dt; if (b.rest > 0) return; // a diamond beside her makes her curious, so she stays until it bursts, though never for ever
       b.rest = 0; b.land = false; b.leg = 0; b.fly = 6 + this.rnd() * 4; const x = Math.round(b.x), y = Math.round(b.y); if (this.foes.length < 4 && this.grid[id(x, y)] === EMPTY && !this.ballAt(x, y) && this.rnd() < .6) this.spawn('wasp', x, y, true);
     }
     const p = this.players[0], haste = 1 + (rage - 1) / 2; b.fly -= dt; b.leg -= dt;
     if (!b.land && b.fly <= 0) { // looks for a free place neither too close to the player nor too far, if possible one the player can walk to
       const walk = this.distances(Math.round(p.x), Math.round(p.y)), free = []; for (let i = 0; i < N; i++) { const [x, y] = xy(i), d = Math.hypot(x - p.x, y - p.y); if (this.grid[i] === EMPTY && d > 2.5 && d < 7 && !this.ballAt(x, y) && !this.burrowAt(x, y)) free.push([x, y]); }
-      const open = free.filter(([x, y]) => walk[id(x, y)] >= 0); if (free.length) { [b.tx, b.ty] = this.pick(open.length ? open : free); b.land = true; } else b.fly = 1;
+      const open = free.filter(([x, y]) => walk[id(x, y)] >= 0 && walk[id(x, y)] < 10); if (free.length) { [b.tx, b.ty] = this.pick(open.length ? open : free); b.land = true; } else b.fly = 1;
     }
     let dx = b.tx - b.x, dy = b.ty - b.y, far = Math.hypot(dx, dy);
     if (!b.land && (b.leg <= 0 || far < 1.3)) { do { b.tx = 1.5 + this.rnd() * (W - 4); b.ty = 1.5 + this.rnd() * (H - 4); } while (Math.hypot(b.tx - b.x, b.ty - b.y) < 4); b.leg = 3 + this.rnd() * 3; dx = b.tx - b.x; dy = b.ty - b.y; far = Math.hypot(dx, dy); }
-    if (b.land && far < .1) { b.rest = 4.5 / rage; b.x = b.tx; b.y = b.ty; return; }
+    if (b.land && far < .1) { b.rest = 6 / haste; b.sat = 0; b.x = b.tx; b.y = b.ty; return; }
     b.lift = b.land && far < 1.5 ? Math.max(.25, far / 1.5) : Math.min(1, b.lift + dt * 2);
     const near = b.land && far < 2.5, sway = near ? 0 : Math.sin(this.clock * 1.6) * .7 + Math.sin(this.clock * 3.6) * .35, want = Math.atan2(dy, dx) + sway, off = Math.atan2(Math.sin(want - b.turn), Math.cos(want - b.turn)), most = (near ? 9 : 2.4) * haste * dt;
     b.turn += Math.max(-most, Math.min(most, off)); const v = Math.min(1.9 * haste * v0 * (1 + .25 * Math.sin(this.clock * 1.7)), near ? .5 + far * 1.6 : 99), step = b.land ? Math.min(far, v * dt) : v * dt;
@@ -267,7 +267,7 @@ class Game {
     if (this.lady && cloud(this.lady.px, this.lady.py)) { const l = this.lady; if (l.spray) l.spray.foe.caught = false; this.lady = null; this.emit('lady', l.px, l.py); }
     this.sprout(dt);
     const b = this.boss, rolled = b && this.players.some((p) => p.alive && p.roll > 0 && Math.hypot(p.x - b.x, p.y - b.y) < b.r + .3);
-    if (b && b.hurt <= 0 && (rolled || this.clouds.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < Math.max(.9, b.r)))) {
+    if (b && b.hurt <= 0 && (rolled || this.clouds.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < (b.kind === 'matron' ? (b.rest > 0 ? 1.45 : 1.2) : Math.max(.9, b.r))))) { // the queen is as easy to hit as she looks
       b.hp--; b.hurt = rolled ? 2.6 : 1.6; this.earn(this.players[0], PURSE, b.x, b.y); this.emit('boss', b.x, b.y, b.hp > 0 ? 'hurt' : 'beaten'); if (b.kind === 'mayor' && b.hp > 0 && this.foes.length < 4) { const s = [Math.round(b.x), Math.round(b.y)]; if (this.grid[id(...s)] === EMPTY) this.spawn('slug', ...s); }
       if (b.hp <= 0) { this.score += b.pts; this.boss = null; this.spores = []; for (const f of this.puffs) this.emit('pop', f.x, f.y); this.puffs = []; this.exit = { x: MX, y: MY }; this.grid[id(MX, MY)] = EMPTY; }
     }
