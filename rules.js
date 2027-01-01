@@ -185,17 +185,17 @@ class Game {
       b.lift = Math.max(0, b.lift - dt * 3); if (b.hurt > 0) b.rest = 0; else b.rest -= dt; if (b.rest > 0) return;
       b.rest = 0; b.land = false; b.leg = 0; b.fly = 6 + this.rnd() * 4; const x = Math.round(b.x), y = Math.round(b.y); if (this.foes.length < 4 && this.grid[id(x, y)] === EMPTY && !this.ballAt(x, y) && this.rnd() < .6) this.spawn('wasp', x, y, true);
     }
-    const p = this.players[0]; b.fly -= dt; b.leg -= dt;
+    const p = this.players[0], haste = 1 + (rage - 1) / 2; b.fly -= dt; b.leg -= dt;
     if (!b.land && b.fly <= 0) { // looks for a free place neither too close to the player nor too far, if possible one the player can walk to
       const walk = this.distances(Math.round(p.x), Math.round(p.y)), free = []; for (let i = 0; i < N; i++) { const [x, y] = xy(i), d = Math.hypot(x - p.x, y - p.y); if (this.grid[i] === EMPTY && d > 2.5 && d < 7 && !this.ballAt(x, y) && !this.burrowAt(x, y)) free.push([x, y]); }
       const open = free.filter(([x, y]) => walk[id(x, y)] >= 0); if (free.length) { [b.tx, b.ty] = this.pick(open.length ? open : free); b.land = true; } else b.fly = 1;
     }
     let dx = b.tx - b.x, dy = b.ty - b.y, far = Math.hypot(dx, dy);
-    if (!b.land && (b.leg <= 0 || far < 1.3)) { do { b.tx = 2.5 + this.rnd() * (W - 6); b.ty = 2.5 + this.rnd() * (H - 6); } while (Math.hypot(b.tx - b.x, b.ty - b.y) < 4); b.leg = 2 + this.rnd() * 2; dx = b.tx - b.x; dy = b.ty - b.y; far = Math.hypot(dx, dy); }
+    if (!b.land && (b.leg <= 0 || far < 1.3)) { do { b.tx = 1.5 + this.rnd() * (W - 4); b.ty = 1.5 + this.rnd() * (H - 4); } while (Math.hypot(b.tx - b.x, b.ty - b.y) < 4); b.leg = 3 + this.rnd() * 3; dx = b.tx - b.x; dy = b.ty - b.y; far = Math.hypot(dx, dy); }
     if (b.land && far < .1) { b.rest = 4.5 / rage; b.x = b.tx; b.y = b.ty; return; }
     b.lift = b.land && far < 1.5 ? Math.max(.25, far / 1.5) : Math.min(1, b.lift + dt * 2);
-    const near = b.land && far < 2.5, sway = near ? 0 : Math.sin(this.clock * 2.3) * .7 + Math.sin(this.clock * 5.1) * .35, want = Math.atan2(dy, dx) + sway, off = Math.atan2(Math.sin(want - b.turn), Math.cos(want - b.turn)), most = (near ? 9 : 3.2) * rage * dt;
-    b.turn += Math.max(-most, Math.min(most, off)); const v = Math.min(3 * rage * v0 * (1 + .25 * Math.sin(this.clock * 1.7)), near ? .5 + far * 1.6 : 99), step = b.land ? Math.min(far, v * dt) : v * dt;
+    const near = b.land && far < 2.5, sway = near ? 0 : Math.sin(this.clock * 1.6) * .7 + Math.sin(this.clock * 3.6) * .35, want = Math.atan2(dy, dx) + sway, off = Math.atan2(Math.sin(want - b.turn), Math.cos(want - b.turn)), most = (near ? 9 : 2.4) * haste * dt;
+    b.turn += Math.max(-most, Math.min(most, off)); const v = Math.min(1.9 * haste * v0 * (1 + .25 * Math.sin(this.clock * 1.7)), near ? .5 + far * 1.6 : 99), step = b.land ? Math.min(far, v * dt) : v * dt;
     b.x = Math.max(1, Math.min(W - 2, b.x + Math.cos(b.turn) * step)); b.y = Math.max(1, Math.min(H - 2, b.y + Math.sin(b.turn) * step));
   }
   // Spores land and grow. A small puffball is simply trampled; a ripe one bursts into dust that costs energy, or a life if there is none left. A blast or rolling clears it.

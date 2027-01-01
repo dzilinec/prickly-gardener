@@ -3,7 +3,7 @@
    Each tune is rendered into a buffer when its room opens and then only looped, so playing it costs next to nothing. */
 // One tune for every room, in the order of the rooms, and the last one for the duel. Each has eight bars of eighth notes, in semitones above the root ('.' rests),
 // with one chord per bar ('m' is minor). The style sets the drums, the bass and the sound of the melody.
-const tune = (bpm, root, style, chords, lead) => ({ bpm, root, style, chords: chords.split(' ').map((c) => parseInt(c, 10)), minor: chords.split(' ').map((c) => c.endsWith('m')), lead: lead.split(' ').filter((n) => n !== '|').map((n) => (n === '.' ? null : +n)) });
+const tune = (bpm, root, style, chords, lead, buzz = false) => ({ bpm, root, style, buzz, chords: chords.split(' ').map((c) => parseInt(c, 10)), minor: chords.split(' ').map((c) => c.endsWith('m')), lead: lead.split(' ').filter((n) => n !== '|').map((n) => (n === '.' ? null : +n)) });
 const TUNES = [
   tune(126, 130.81, 'march', '0 7 9m 5 0 7 9m 5', '12 . 7 . 9 7 4 . | 2 . 4 7 . 4 2 . | 0 . 4 . 9 . 7 4 | 5 . 9 7 5 4 2 . | 12 . 7 . 9 7 4 . | 2 4 7 . 11 . 7 . | 9 . 12 11 9 . 4 . | 5 4 2 . 0 . . .'), // The Clearing
   tune(132, 116.54, 'hop', '0 5 0 7 0 5 7 0', '0 . 4 . 7 . 4 . | 9 . 5 . 12 . 9 . | 7 . 4 7 . 4 0 . | 2 . -1 2 7 . . . | 0 . 4 . 7 . 12 . | 9 12 9 5 . 9 . . | 11 . 7 . 2 4 5 2 | 4 . 0 . 0 . . .'), // Behind the Fence
@@ -12,7 +12,7 @@ const TUNES = [
   tune(116, 110, 'march', '0m 8 3 10 0m 8 3 10', '7 . . 3 5 . 7 . | 8 . 7 . 3 . . . | 7 . 10 . 7 5 3 . | 5 . 2 . 5 . . . | 7 . . 3 5 . 7 . | 8 . 12 . 10 8 7 . | 10 . 7 . 3 . 5 . | 2 . 5 . 2 . . .'), // Wet Meadow
   tune(122, 123.47, 'soft', '0 2 5 0 9m 2 5 7', '4 7 . 12 . 7 4 . | 6 9 . 14 . 9 6 . | 5 9 . 12 . 9 5 . | 7 . 4 . 0 . . . | 12 . 9 . 4 . 9 . | 14 . 9 . 6 . 9 . | 12 . 9 7 5 . 9 . | 11 . 7 . 2 . . .'), // The Ford
   tune(138, 110, 'hop', '0m 0m 5m 5m 0m 0m 7 0m', '0 . . 12 . . 0 . | 3 . 0 . 7 . . . | 5 . . 17 . . 5 . | 8 . 5 . 12 . . . | 12 . 10 . 7 . 3 . | 7 . 3 . 0 . 3 . | 2 . 7 . 11 . 7 . | 12 . 7 . 0 . . .'), // Frog Maze
-  tune(148, 123.47, 'chase', '0m 1 0m 10 5m 8 7 7', '12 11 12 . 7 . 3 . | 13 12 13 . 8 . 5 . | 12 11 12 . 15 . 12 . | 14 . 10 . 5 . 2 . | 8 7 8 . 12 . 17 . | 15 14 15 . 12 . 8 . | 14 13 14 . 11 . 7 . | 11 . 14 . 11 7 5 2'), // Queen Wasp
+  tune(148, 123.47, 'chase', '0m 1 0m 10 5m 8 7 7', '12 11 12 . 7 . 3 . | 13 12 13 . 8 . 5 . | 12 11 12 . 15 . 12 . | 14 . 10 . 5 . 2 . | 8 7 8 . 12 . 17 . | 15 14 15 . 12 . 8 . | 14 13 14 . 11 . 7 . | 11 . 14 . 11 7 5 2', true), // Queen Wasp
   tune(120, 146.83, 'march', '0m 5 0m 10 0m 5 3 10', '0 . 3 . 7 . . . | 9 . 7 5 . . . . | 0 . 3 . 7 . 10 . | 9 . 5 . 2 . . . | 12 . 10 . 7 . 3 . | 5 . 9 . 12 . . . | 10 . 7 . 3 . 7 . | 5 . 2 . -2 . . .'), // Among the Roots
   tune(126, 103.83, 'hop', '0m 5m 7 0m 8 3 5m 7', '7 . 8 7 . 3 . . | 8 . 10 8 . 5 . . | 11 . 12 11 . 7 . . | 12 . . 7 . . 3 . | 12 . 8 . 3 . 8 . | 10 . 7 . 3 . 7 . | 8 . 5 . 0 . 5 . | 2 . 5 . 11 . . .'), // Four Burrows
   tune(92, 110, 'soft', '0m 5 0m 5 8 10 0m 0m', '7 . . . 10 . 14 . | 12 . . . 9 . . . | 7 . . . 3 . 7 . | 9 . . 5 . . . . | 12 . . . 15 . 12 . | 14 . . 10 . . 5 . | 7 . . 3 . . 2 . | 0 . . . . . . .'), // Moonlit Pond
@@ -52,6 +52,14 @@ async function renderTune(tune, rate) {
       note('triangle', low * (i % 2 ? 2 : 1), t, beat * .45, .4, [out]); if (S === 'chase') { note('sawtooth', low * 2, t, beat * .3, .07, [out]); tick(t + beat / 4, .04, .1); }
       if (off) stab(.05, .5); if (i % 2 === 0) kick(.55); else tick(t, .06, .16); if (off) tick(t, .13, .3);
     }
+  }
+  // A wasp flies through the tune from one side to the other, humming along with the chords.
+  if (tune.buzz) for (let bar = 0; bar < 8; bar += 2) {
+    const t = bar * 4 * beat, long = 7 * beat, c = tune.chords[bar], f = hertz(tune.root * 2, c > 7 ? c - 12 : c), body = ctx.createBiquadFilter(), v = ctx.createGain(), side = ctx.createStereoPanner(), shake = ctx.createOscillator(), depth = ctx.createGain(), from = bar % 4 ? .8 : -.8;
+    body.type = 'bandpass'; body.frequency.value = 1000; body.Q.value = .6; shake.frequency.value = 27; depth.gain.value = f * .04; shake.connect(depth); shake.start(t); shake.stop(t + long);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.17, t + long * .5); v.gain.linearRampToValueAtTime(0, t + long); side.pan.setValueAtTime(from, t); side.pan.linearRampToValueAtTime(-from, t + long);
+    for (const q of [1, 1.012]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * q * .96, t); o.frequency.linearRampToValueAtTime(f * q * 1.05, t + long * .45); o.frequency.linearRampToValueAtTime(f * q * .92, t + long); depth.connect(o.frequency); o.connect(body); o.start(t); o.stop(t + long); }
+    body.connect(v); v.connect(side); side.connect(out);
   }
   const wet = await ctx.startRendering(), loop = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate: rate });
   for (let k = 0; k < 2; k++) { const s = wet.getChannelData(k), d = loop.getChannelData(k); d.set(s.subarray(0, len)); for (let i = 0; i < tail; i++) d[i] += s[len + i]; }
