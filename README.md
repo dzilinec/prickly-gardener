@@ -18,7 +18,7 @@ You can also download the project and open `index.html`. There is nothing to ins
 | P or Esc | Pause |
 | M, N | All sound, music only |
 
-On a phone or tablet, drag on the left side to move and use the button to plant. The garden fills the screen and the picture follows the hedgehog. On an iPhone, tap Share and then Add to Home Screen to play without the browser bars. Touch play has not been tested on many devices yet, so reports are welcome.
+On a phone or tablet, press the ring on the left to move and use the button to plant. The garden fills the screen and the picture follows the hedgehog. On an iPhone, tap Share and then Add to Home Screen to play without the browser bars. Touch play has not been tested on many devices yet, so reports are welcome.
 
 The game has no ads, no accounts and no tracking. Progress is stored only in your browser.
 
@@ -37,7 +37,7 @@ The game is plain JavaScript with no libraries and no build step.
 | `music.js` | Music and animal sounds |
 | `tests/` | Automatic tests |
 
-A new room in `levels.js` is the easiest place to start.
+A new room in `levels.js` is the easiest place to start. Add `?test` to the address and the menu lets you start any room directly, without saving anything.
 
 ## Plans
 

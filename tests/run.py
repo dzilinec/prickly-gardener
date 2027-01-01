@@ -1,5 +1,5 @@
 """Runs all tests in headless Chrome or Edge:  python tests/run.py
-Add a page such as fx.html#roots or fx.html#Tplay@812,375 (with a window size) to save a screenshot as well. Needs Python 3 and nothing else."""
+Add a page such as fx.html#puffball or fx.html#Tplay@812,375 (with a window size) to save a screenshot as well. Needs Python 3 and nothing else."""
 import subprocess,re,html,os,sys,shutil,tempfile,concurrent.futures as cf
 sys.stdout.reconfigure(encoding='utf-8')
 D=os.path.dirname(os.path.abspath(__file__));os.chdir(os.path.dirname(D))

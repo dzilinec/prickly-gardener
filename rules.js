@@ -3,7 +3,7 @@
 const W = 21, H = 13, MX = (W - 1) / 2, MY = (H - 1) / 2, N = W * H, EMPTY = 0, STUMP = 1, LEAF = 2, WATER = 3;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const FOES = { slug: { v: .75, hp: 1, pts: 100 }, beetle: { v: 1.9, hp: 1, pts: 200 }, wasp: { v: 1.7, hp: 1, pts: 300, fly: true }, snail: { v: .6, hp: 2, pts: 400 }, spider: { v: 2, hp: 1, pts: 500 } };
-const BOSSES = { mayor: { hp: 4, r: 1, pts: 3000 }, matron: { hp: 5, r: .9, pts: 4000 }, root: { hp: 6, r: .9, pts: 6000 } };
+const BOSSES = { mayor: { hp: 4, r: 1, pts: 3000 }, matron: { hp: 5, r: .9, pts: 4000 }, puffball: { hp: 6, r: .8, pts: 6000 } };
 const FUSE = 2.5, CLOUD = .5, LIMIT = { ball: 8, range: 7, speed: 4 };
 const DASH = 1.5, BREATH = 1.3, REST = 4; // sprint: speed factor, seconds it lasts, seconds to recover
 const FINDS = { puddle: .12, seeds: .14, flowers: .08 }, PUDDLES = 5; // chance of what turns up under a burst mushroom; most puddles in a room
@@ -11,7 +11,8 @@ const ROLL = 4, ROLL_SPEED = 2.2, REMOTE = 20, BONUS_TIME = 20, RED_RUN = 3; // 
 const PRICE = 5, PREY = 10, PURSE = 15, SPARE = 4; // energy: a diamond costs, a pest the player beat brings, a boss hit or a diamond bonus brings; seconds until the wand helps out somebody who has too little
 // A seed is one, a flower two.
 const SIEGE = 20, DUSK = 38, COIL = 14, GRACE = 15, SNAKE = 2.6; // seconds left when the clock turns red, when the snake sets out and when it should lie on the way out; seconds that the big butterfly brings; length of the snake
-const ROOTS = { reach: 4, wait: 1.6, wave: .07, stay: .9, hold: 1, cost: 10 }; // the stump's roots: cells to each side of the player, seconds the soil stirs first, seconds later per cell from the stump, seconds they stay up, seconds they hold the hedgehog, energy that costs
+const PUFF = { swell: 6, flight: 1.5, grow: 4, most: 7, cost: 10, roll: 9 }; // the great puffball: seconds it swells before it puffs, seconds a spore flies, seconds until a little one is ripe, most of them at once, energy their dust costs, seconds between roll bonuses
+const SOFT = 1.2; // seconds during which a fresh diamond lets the one who made it pass, so nobody locks themselves in
 const SEEDS = 30, SPRAY = .55; // seconds a squirt takes
 const id = (x, y) => y * W + x, xy = (i) => [i % W, (i / W) | 0];
 const fresh = (m = MODES.normal) => ({ energy: m.energy, balls: m.balls, range: m.range, speed: 0, remote: false });
@@ -19,7 +20,7 @@ const fresh = (m = MODES.normal) => ({ energy: m.energy, balls: m.balls, range: 
 class Game {
   constructor(level, { kits = [fresh()], seed = Math.random() * 2 ** 32, duel = false, mode = MODES.normal, plot = null } = {}) {
     this.level = level; this.mode = mode; this.seed = this.born = seed >>> 0; this.duel = duel; this.visit = !!plot; this.flowers = new Map(plot || []); this.picked = 0; this.puddles = 0; this.findSeed = this.born ^ 0x3c6ef372; this.flock = []; this.bee = null; this.beeIn = 12; this.moth = null; this.mothIn = 40; this.bloom = this.blooming; this.time = Math.round(level.time * (duel ? 1 : mode.time)); this.clock = 0; this.score = 0; this.events = [];
-    this.grid = new Uint8Array(N).fill(STUMP); this.hidden = new Map(); this.gifts = []; this.balls = []; this.clouds = []; this.foes = []; this.roots = []; this.boss = null; this.burrows = []; this.exit = null; this.result = null; this.snake = null; this.saved = false; this.timeup = false;
+    this.grid = new Uint8Array(N).fill(STUMP); this.hidden = new Map(); this.gifts = []; this.balls = []; this.clouds = []; this.foes = []; this.puffs = []; this.spores = []; this.boss = null; this.burrows = []; this.exit = null; this.result = null; this.snake = null; this.saved = false; this.timeup = false;
     level.map.forEach((row, r) => { for (let c = 0; c < W - 2; c++) { const ch = row[c <= MX - 1 ? c : W - 3 - c], i = id(c + 1, r + 1); this.grid[i] = ch === '#' ? STUMP : ch === '~' ? WATER : EMPTY; if (ch === 'A' || ch === 'B') this.burrows.push({ x: c + 1, y: r + 1, k: ch }); } });
     const starts = duel ? [[1, 1], [W - 2, H - 2]] : [[MX, H - 2]];
     this.players = kits.map((k, i) => ({ ...k, energy: duel ? Infinity : Math.max(k.energy || 0, mode.energy), spare: 0, fresh: 0, i, x: starts[i][0], y: starts[i][1], dir: [0, i || !duel ? -1 : 1], alive: true, safe: 1.5, moving: false, inHole: false, breath: 1, tired: false, dashing: false }));
@@ -45,7 +46,8 @@ class Game {
   emit(type, x, y, kind) { if (this.events.length < 200) this.events.push({ type, x, y, kind }); }
   burrowAt(x, y) { return this.burrows.find((b) => b.x === x && b.y === y); }
   ballAt(x, y) { return this.balls.find((b) => b.x === x && b.y === y); }
-  passable(x, y, o = {}) { const t = this.grid[id(x, y)]; return (t === EMPTY || (t === WATER && (o.fly || !o.kind)) || (t === LEAF && o.fly)) && !this.ballAt(x, y) && !this.gate(x, y, o); }
+  passable(x, y, o = {}) { const t = this.grid[id(x, y)]; return (t === EMPTY || (t === WATER && (o.fly || !o.kind)) || (t === LEAF && o.fly)) && !this.blocks(x, y, o) && !this.gate(x, y, o); }
+  blocks(x, y, o) { const b = this.ballAt(x, y); return !!b && !(b.soft > 0 && !o.kind && o.i === b.k); }
   // The way out is an obstacle for everybody; only a player may step in, and only once it is open. Creatures have a kind, players do not.
   gate(x, y, o = {}) { return !!this.exit && this.exit.x === x && this.exit.y === y && (!this.open || !!o.kind); }
   // Would a solid cell here cut the map in two?
@@ -68,7 +70,7 @@ class Game {
     const p = this.players[k], x = Math.round(p.x), y = Math.round(p.y);
     if (!p.alive || this.ballAt(x, y) || this.grid[id(x, y)] !== EMPTY || this.burrowAt(x, y) || this.balls.filter((b) => b.k === k).length >= p.balls) return false;
     if (p.energy < PRICE) { this.emit('empty', x, y); return false; } p.energy -= PRICE;
-    this.balls.push({ x, y, k, range: p.range, t: p.remote ? 9 : FUSE, remote: p.remote }); this.emit('plant', x, y); return true;
+    this.balls.push({ x, y, k, range: p.range, t: p.remote ? 9 : FUSE, remote: p.remote, soft: SOFT }); this.emit('plant', x, y); return true;
   }
   trigger(k = 0) { const b = this.balls.find((o) => o.k === k && o.remote); if (b && this.players[k].alive) b.t = 0; }
   burst(b) {
@@ -165,11 +167,26 @@ class Game {
     const go = (v) => { const dx = b.tx - b.x, dy = b.ty - b.y, l = Math.hypot(dx, dy), s = Math.min(l, v * rage * v0 * dt); if (l > .01) { b.x += dx / l * s; b.y += dy / l * s; } return l < .05; }; // the boss walks over diamonds; a blast hurts it like anybody else
     if (b.kind === 'mayor') { if (b.t <= 0) { b.t = 1.2; b.tx = p.x; b.ty = p.y; } go(1.1); }        // crawls after the player, over everything
     else if (b.kind === 'matron') { if (go(3) && b.t <= 0) { b.t = .8; b.tx = b.x < MX ? W - 3 : 2; b.ty = this.rnd() < .5 ? Math.round(p.y) : 1 + Math.floor(this.rnd() * (H - 2)); if (this.foes.length < 4 && this.grid[id(Math.round(b.x), Math.round(b.y))] !== STUMP && this.rnd() < .35) this.spawn('wasp', Math.round(b.x), Math.round(b.y), true); } } // sweeps across the meadow
-    else if (b.t <= 0) {                                                                                 // sends roots along a piece of the player's row or column, in turn; they hold the hedgehog, but take no life
-      b.n = (b.n || 0) + 1; b.t = 4.5 / rage / v0; const cx = Math.round(p.x), cy = Math.round(p.y);
-      if (b.n % 3 === 0) { const spots = [[4, 6], [16, 6], [10, 4], [10, 8], [5, 4], [15, 8]].filter(([x, y]) => Math.hypot(x - p.x, y - p.y) > 3 && !this.balls.some((o) => Math.hypot(o.x - x, o.y - y) < 1.3)); if (!spots.length) spots.push([b.x, b.y]); [b.x, b.y] = this.pick(spots); b.tx = b.x; b.ty = b.y; this.emit('root', b.x, b.y); }
-      for (let i = 0; i < N; i++) { const [x, y] = xy(i); if (this.grid[i] !== STUMP && this.grid[i] !== LEAF && (b.n % 2 ? y === cy : x === cx) && Math.abs(x - cx) + Math.abs(y - cy) <= ROOTS.reach) this.roots.push({ x, y, wait: ROOTS.wait + ROOTS.wave * Math.abs(b.n % 2 ? x - b.x : y - b.y), t: ROOTS.stay }); }
+    else {                                                                                               // swells up, then puffs out spores that grow into little puffballs
+      b.span ??= b.t; if (b.t <= 0) {
+        b.n = (b.n || 0) + 1; b.span = b.t = PUFF.swell / rage / v0; this.emit('puff', b.x, b.y);
+        const room = PUFF.most - this.puffs.length - this.spores.length, land = []; for (let i = 0; i < N; i++) { const [x, y] = xy(i), d = Math.hypot(x - p.x, y - p.y); if (this.grid[i] === EMPTY && d > 1.5 && d < 9 && Math.hypot(x - b.x, y - b.y) > 1.6 && !this.burrowAt(x, y) && !this.ballAt(x, y) && ![...this.puffs, ...this.spores, ...this.gifts].some((o) => o.x === x && o.y === y)) land.push([x, y]); }
+        this.shuffle(land); for (const [x, y] of land.slice(0, Math.max(0, Math.min(room, rage > 1.3 ? 4 : 3)))) this.spores.push({ fx: b.x, fy: b.y, x, y, t: 0 });
+        if (b.n % 2 === 0) { const spots = [[4, 6], [16, 6], [10, 4], [10, 8], [5, 4], [15, 8]].filter(([x, y]) => Math.hypot(x - p.x, y - p.y) > 3.5 && Math.hypot(x - b.x, y - b.y) > 1 && !this.balls.some((o) => Math.hypot(o.x - x, o.y - y) < 1.3)); if (spots.length) { [b.x, b.y] = this.pick(spots); b.tx = b.x; b.ty = b.y; b.up = this.clock; this.emit('hop', b.x, b.y); } } // grows again somewhere else
+      }
+      b.r = .8 + .35 * Math.max(0, 1 - b.t / b.span);
+      if ((b.gift = (b.gift ?? 4) - dt) <= 0) { b.gift = 1; if (!p.roll && !this.gifts.some((o) => o.kind === 'roll')) { const d = this.distances(Math.round(p.x), Math.round(p.y)), near = []; for (let i = 0; i < N; i++) if (d[i] >= 2 && d[i] <= 7 && this.grid[i] === EMPTY && !this.burrowAt(...xy(i)) && !this.gifts.some((o) => id(o.x, o.y) === i) && Math.hypot(xy(i)[0] - b.x, xy(i)[1] - b.y) > 1.8) near.push(i); if (near.length) { const [x, y] = xy(this.pick(near)); this.gifts.push({ x, y, kind: 'roll', safe: CLOUD + .1 }); b.gift = PUFF.roll; } } } // rolling is the natural defence here, so the bonus keeps coming
     }
+  }
+  // Spores land and grow. A small puffball is simply trampled; a ripe one bursts into dust that costs energy, or a life if there is none left. A blast or rolling clears it.
+  sprout(dt) {
+    for (const s of this.spores) if ((s.t += dt / PUFF.flight) >= 1 && this.grid[id(s.x, s.y)] === EMPTY && !this.ballAt(s.x, s.y)) this.puffs.push({ x: s.x, y: s.y, age: 0 }); this.spores = this.spores.filter((s) => s.t < 1);
+    this.puffs = this.puffs.filter((f) => {
+      f.age += dt; const p = this.players[0];
+      if (this.rolling(f.x, f.y) || this.clouds.some((c) => c.x === f.x && c.y === f.y)) { this.emit('pop', f.x, f.y); this.earn(p, PRICE, f.x, f.y); return false; }
+      if (!p.alive || p.safe || Math.hypot(p.x - f.x, p.y - f.y) > .55) return true; if (f.age < PUFF.grow) { this.emit('pop', f.x, f.y); return false; }
+      this.emit('sneeze', f.x, f.y); if (p.energy >= PUFF.cost) { p.energy -= PUFF.cost; p.safe = 1.2; } else this.hurt(p); return false;
+    });
   }
   // Slugs, snails and beetles eat one seed from every heap they cross, down to the very last.
   nibble(f) {
@@ -202,7 +219,7 @@ class Game {
   // While rolling (from a roll bonus) the hedgehog beats any pest it touches.
   rolling(x, y) { return this.players.some((p) => p.alive && p.roll > 0 && Math.hypot(p.x - x, p.y - y) < .62); }
   sprint(p, want, dt) {
-    if (p.roll > 0) p.roll = Math.max(0, p.roll - dt);
+    if (p.roll > 0 && !(p.roll = Math.max(0, p.roll - dt))) p.safe = Math.max(p.safe, 1); // a moment to get away
     if (p.remoteLeft > 0 && (p.remoteLeft -= dt) <= 0) { p.remote = false; p.remoteLeft = 0; }
     for (const key in p.bonusLeft || {}) if (p.bonusLeft[key] > 0 && (p.bonusLeft[key] -= dt) <= 0) { p[key] -= p.bonus[key] || 0; p.bonus[key] = 0; p.bonusLeft[key] = 0; }
     const was = p.dashing; if (p.breath >= .3) p.tired = false;
@@ -213,7 +230,7 @@ class Game {
   step(dt, dirs = [], runs = []) {
     if (this.result) return; this.clock += dt; this.time = Math.max(0, this.time - dt);
     for (const p of this.players) if (p.alive) {
-      p.safe = Math.max(0, p.safe - dt); p.held = Math.max(0, (p.held || 0) - dt); let want = p.held ? null : dirs[p.i]; this.sprint(p, runs[p.i] && want, dt); if (p.roll > 0) { if (want) p.rollDir = want; want = p.rollDir || p.dir; } this.move(p, want, dt); const x = Math.round(p.x), y = Math.round(p.y), h = this.burrowAt(x, y);
+      p.safe = Math.max(0, p.safe - dt); let want = dirs[p.i]; this.sprint(p, runs[p.i] && want, dt); if (p.roll > 0) { if (want) p.rollDir = want; want = p.rollDir || p.dir; } this.move(p, want, dt); const x = Math.round(p.x), y = Math.round(p.y), h = this.burrowAt(x, y);
       if (!h) p.inHole = false; else if (!p.inHole && Math.hypot(p.x - x, p.y - y) < .15) { const o = this.burrows.find((q) => q.k === h.k && q !== h); if (o) { p.x = o.x; p.y = o.y; p.inHole = true; this.emit('hole', o.x, o.y); } }
       if (this.seeds.has(id(x, y)) && Math.hypot(p.x - x, p.y - y) < .45) { const n = this.seeds.get(id(x, y)); this.seeds.delete(id(x, y)); this.eat(p, n); this.score += n * 3; this.emit('seed', x, y); if (this.fed >= this.goal && this.fed - n < this.goal) { this.score += 500; this.earn(p, PURSE); this.emit('full', x, y); } } // a full belly earns energy
       if (p.energy >= PRICE || this.balls.some((b) => b.k === p.i)) p.spare = 0; else if ((p.spare += dt) >= SPARE) { p.spare = 0; this.earn(p, PRICE - p.energy); } // never stuck without a diamond
@@ -223,16 +240,16 @@ class Game {
     }
     for (const g of this.gifts) g.safe -= dt;
     this.foes.forEach((f) => this.walk(f, dt)); this.foes.forEach((f) => this.nibble(f)); this.insects(dt); if (this.lady) this.stroll(this.lady, dt); if (this.boss) this.think(this.boss, dt);
-    for (const r of this.roots) { if (r.wait > 0) r.wait -= dt; else r.t -= dt; } this.roots = this.roots.filter((r) => r.t > 0);
     for (const c of this.clouds) c.t -= dt; this.clouds = this.clouds.filter((c) => c.t > 0);
-    for (const b of this.balls) b.t -= dt; const due = this.balls.filter((b) => b.t <= 0); this.balls = this.balls.filter((b) => b.t > 0); due.forEach((b) => this.burst(b));
+    for (const b of this.balls) { b.t -= dt; b.soft -= dt; } const due = this.balls.filter((b) => b.t <= 0); this.balls = this.balls.filter((b) => b.t > 0); due.forEach((b) => this.burst(b));
     const cloud = (x, y) => this.clouds.some((c) => c.x === Math.round(x) && c.y === Math.round(y));
     this.foes = this.foes.filter((f) => { if (f.hurt > 0) return true; const roll = this.rolling(f.px, f.py); if (!roll && !cloud(f.px, f.py)) return true; f.hp = roll ? 0 : f.hp - 1; f.hurt = 1; if (f.hp > 0) { f.v *= 1.6; this.emit('crack', f.px, f.py); return true; } this.score += f.pts; this.emit('foe', f.px, f.py, f.kind); this.earn(this.players[0], f.extra ? PRICE : PREY, f.px, f.py); return false; });
     if (this.lady && cloud(this.lady.px, this.lady.py)) { const l = this.lady; if (l.spray) l.spray.foe.caught = false; this.lady = null; this.emit('lady', l.px, l.py); }
-    const b = this.boss;
-    if (b && b.hurt <= 0 && this.clouds.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < b.r)) {
-      b.hp--; b.hurt = 1.6; this.earn(this.players[0], PURSE, b.x, b.y); this.emit('boss', b.x, b.y, b.hp > 0 ? 'hurt' : 'beaten'); if (b.kind === 'mayor' && b.hp > 0 && this.foes.length < 4) { const s = [Math.round(b.x), Math.round(b.y)]; if (this.grid[id(...s)] === EMPTY) this.spawn('slug', ...s); }
-      if (b.hp <= 0) { this.score += b.pts; this.boss = null; this.roots = []; this.exit = { x: MX, y: MY }; this.grid[id(MX, MY)] = EMPTY; }
+    this.sprout(dt);
+    const b = this.boss, rolled = b && this.players.some((p) => p.alive && p.roll > 0 && Math.hypot(p.x - b.x, p.y - b.y) < b.r + .3);
+    if (b && b.hurt <= 0 && (rolled || this.clouds.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < Math.max(.9, b.r)))) {
+      b.hp--; b.hurt = rolled ? 2.6 : 1.6; this.earn(this.players[0], PURSE, b.x, b.y); this.emit('boss', b.x, b.y, b.hp > 0 ? 'hurt' : 'beaten'); if (b.kind === 'mayor' && b.hp > 0 && this.foes.length < 4) { const s = [Math.round(b.x), Math.round(b.y)]; if (this.grid[id(...s)] === EMPTY) this.spawn('slug', ...s); }
+      if (b.hp <= 0) { this.score += b.pts; this.boss = null; this.spores = []; for (const f of this.puffs) this.emit('pop', f.x, f.y); this.puffs = []; this.exit = { x: MX, y: MY }; this.grid[id(MX, MY)] = EMPTY; }
     }
     if (!this.duel) {
       // Near the end a snake slithers in and coils up on the way home. A blast drives it off, and it also follows the big butterfly away. At zero the try is over.
@@ -240,8 +257,7 @@ class Game {
       if (this.snake) this.slither(dt);
       if (this.time <= 0) { const p = this.players[0]; if (p.alive) { p.alive = false; this.timeup = true; this.emit('dead', p.x, p.y); } }
     }
-    for (const p of this.players) if (p.alive && !p.safe && !p.roll && this.roots.some((r) => r.wait <= 0 && r.t > .2 && r.x === Math.round(p.x) && r.y === Math.round(p.y))) { p.held = ROOTS.hold; p.safe = ROOTS.hold + 1; p.energy = Math.max(0, p.energy - ROOTS.cost); this.emit('tangle', p.x, p.y); } // nothing else can hurt it while it is held
-    for (const p of this.players) if (p.alive && (cloud(p.x, p.y) || this.foes.some((f) => f.hurt <= 0 && !f.caught && !p.roll && Math.hypot(f.px - p.x, f.py - p.y) < .62) || (this.boss && this.boss.hurt <= 0 && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < this.boss.r + .2))) this.hurt(p);
+    for (const p of this.players) if (p.alive && (cloud(p.x, p.y) || this.foes.some((f) => f.hurt <= 0 && !f.caught && !p.roll && Math.hypot(f.px - p.x, f.py - p.y) < .62) || (this.boss && this.boss.hurt <= 0 && !p.roll && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < this.boss.r + .2))) this.hurt(p);
     const alive = this.players.filter((p) => p.alive);
     if (this.duel) { if (alive.length < 2 || this.time <= 0) this.result = { winner: alive.length === 1 ? alive[0].i : -1 }; }
     else if (!alive.length) this.result = { win: false };

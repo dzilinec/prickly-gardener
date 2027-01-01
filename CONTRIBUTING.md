@@ -12,7 +12,7 @@ If you enjoy the game and want to make something better, you are welcome to. Thi
 ## What suits the game
 
 - **Children play it.** No blood, no cruelty and nothing that kills the hedgehog without a fair warning.
-- **Dangers look like part of the garden.** Soil heaves before roots grow, for example. Avoid frames and flashing markers that look like an error.
+- **Dangers look like part of the garden.** A little puffball sleeps before it wakes up, for example. Avoid frames and flashing markers that look like an error.
 - **Only original work.** Do not copy art, music, rooms or names from other games.
 - **It works by touch.** Every new control needs a way to use it on a phone.
 - **It stays light.** No libraries, ads, tracking or downloads from other sites.
