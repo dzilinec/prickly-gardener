@@ -3,7 +3,7 @@
 const W = 21, H = 13, MX = (W - 1) / 2, MY = (H - 1) / 2, N = W * H, EMPTY = 0, STUMP = 1, LEAF = 2, WATER = 3;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const FOES = { slug: { v: .75, hp: 1, pts: 100 }, beetle: { v: 1.9, hp: 1, pts: 200 }, wasp: { v: 1.7, hp: 1, pts: 300, fly: true }, snail: { v: .6, hp: 2, pts: 400 }, spider: { v: 2, hp: 1, pts: 500 } };
-const BOSSES = { mayor: { hp: 4, r: 1, pts: 3000 }, matron: { hp: 5, r: .9, pts: 4000 }, puffball: { hp: 6, r: .8, pts: 6000 } };
+const BOSSES = { mayor: { hp: 6, r: 1, pts: 3000 }, matron: { hp: 5, r: .9, pts: 4000 }, puffball: { hp: 6, r: .8, pts: 6000 } };
 const FUSE = 2.5, CLOUD = .5, LIMIT = { ball: 8, range: 7, speed: 4 };
 const DASH = 1.5, BREATH = 1.3, REST = 4; // sprint: speed factor, seconds it lasts, seconds to recover
 const FINDS = { puddle: .12, seeds: .14, flowers: .08 }, PUDDLES = 5; // chance of what turns up under a burst mushroom; most puddles in a room
@@ -273,7 +273,7 @@ class Game {
     this.sprout(dt);
     const b = this.boss, rolled = b && this.players.some((p) => p.alive && p.roll > 0 && Math.hypot(p.x - b.x, p.y - b.y) < b.r + .3);
     if (b && b.hurt <= 0 && (rolled || this.clouds.some((c) => Math.hypot(c.x - b.x, c.y - b.y) < (b.kind === 'matron' ? (b.rest > 0 ? 1.45 : 1.2) : Math.max(.9, b.r))))) { // the queen is as easy to hit as she looks
-      b.hp--; b.hurt = rolled ? 2.6 : 1.6; this.earn(this.players[0], PURSE, b.x, b.y); this.emit('boss', b.x, b.y, b.hp > 0 ? 'hurt' : 'beaten'); if (b.kind === 'mayor' && b.hp > 0 && this.foes.length < 4) { const s = [Math.round(b.x), Math.round(b.y)]; if (this.grid[id(...s)] === EMPTY) this.spawn('slug', ...s); }
+      b.hp--; b.hurt = rolled ? 2.6 : 1.6; this.earn(this.players[0], PURSE, b.x, b.y); this.emit('boss', b.x, b.y, b.hp > 0 ? 'hurt' : 'beaten'); if (b.kind === 'mayor' && b.hp > 0 && this.foes.length < 4) { const s = [Math.round(b.x), Math.round(b.y)]; if (this.grid[id(...s)] === EMPTY) { this.spawn('slug', ...s); this.foes[this.foes.length - 1].hurt = CLOUD + .1; } } // the slug he calls is not caught in the same blast
       if (b.hp <= 0) { this.score += b.pts; this.boss = null; this.spores = []; for (const f of this.puffs) this.emit('pop', f.x, f.y); this.puffs = []; this.exit = { x: MX, y: MY }; this.grid[id(MX, MY)] = EMPTY; }
     }
     if (!this.duel) {

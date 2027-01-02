@@ -421,6 +421,25 @@ function eyePop(p, t) { // also used for the ladybird
   }
   g2.globalAlpha = 1;
 }
+// The mayor: a stout slug in a top hat, with round glasses, a curled moustache, a beard and a pipe that blows soap bubbles.
+function mayor(x, y, d, t) {
+  const sway = Math.sin(t * 2.4) * .02, shape = (c, f) => { g2.fillStyle = c; g2.beginPath(); f(); g2.fill(); };
+  disc(x, y + .5, 1.15 + Math.sin(t * 5) * .05, '#9c3f66', .45); disc(x, y - .05, .72, '#c25b7c', .8); for (const s of [-1, 1]) disc(x + s * .5, y - .06, .13, '#e58aa0', .09);
+  for (const [c, k] of [['#cdbfae', 1], ['#f6efe2', .93]]) shape(c, () => { // the beard, parted into locks
+    g2.moveTo(x - .5 * k, y + .02); g2.quadraticCurveTo(x - .56 * k, y + .36 * k, x - .36 * k + sway, y + .56 * k); g2.quadraticCurveTo(x - .27 * k, y + .55 * k, x - .2 * k + sway, y + .72 * k); g2.quadraticCurveTo(x - .08 * k, y + .68 * k, x + sway, y + .86 * k);
+    g2.quadraticCurveTo(x + .08 * k, y + .68 * k, x + .2 * k + sway, y + .72 * k); g2.quadraticCurveTo(x + .27 * k, y + .55 * k, x + .36 * k + sway, y + .56 * k); g2.quadraticCurveTo(x + .56 * k, y + .36 * k, x + .5 * k, y + .02); g2.quadraticCurveTo(x, y + .2, x - .5 * k, y + .02); });
+  for (const s of [-.22, 0, .22]) line('#d9ccba', .03, [x + s, y + .3], [x + s * .95 + sway, y + .56]);
+  disc(x, y + .17, .13, '#5a1f3a', .07);
+  line('#4a2b1a', .07, [x + .08, y + .19], [x + .42, y + .3], [x + .62, y + .26]); shape('#7a4526', () => g2.roundRect(x + .54, y + .02, .26, .3, .08)); disc(x + .67, y + .03, .13, '#3a2013', .045); // the pipe
+  for (let i = 0; i < 3; i++) { const q = (t * .45 + i / 3) % 1, bx = x + .67 + Math.sin(q * 7 + i * 2) * .1 + q * .15, by = y - .02 - q * 1.05, r = .05 + q * .08; g2.globalAlpha = Math.min(1, (1 - q) * 3); disc(bx, by, r, 'rgb(190 232 255 / .45)'); g2.strokeStyle = '#e9f8ff'; g2.lineWidth = .02; g2.beginPath(); g2.arc(bx, by, r, 0, TAU); g2.stroke(); disc(bx - r * .35, by - r * .35, r * .25, '#fff'); } g2.globalAlpha = 1;
+  for (const s of [-1, 1]) for (const [c, k] of [['#b9a994', 1.12], ['#fffaf0', 1]]) shape(c, () => { g2.moveTo(x, y + .02 - .03 * k); g2.bezierCurveTo(x + s * .2, y - .1 * k, x + s * .36, y + .16, x + s * .6 * k, y - .12 * k); g2.bezierCurveTo(x + s * .56, y + .26 * k, x + s * .18, y + .25 * k, x, y + .09 * k); }); // the moustache
+  disc(x, y - .06, .11, '#e27d97', .085);
+  eyes(x, y - .32, d, .25, .17); g2.strokeStyle = '#f2c14e'; g2.lineWidth = .05; for (const s of [-1, 1]) { g2.beginPath(); g2.arc(x + s * .25, y - .32, .215, 0, TAU); g2.stroke(); line('rgb(255 255 255 / .8)', .03, [x + s * .25 - .13, y - .36], [x + s * .25 - .05, y - .45]); line('#f2c14e', .045, [x + s * .46, y - .34], [x + s * .66, y - .4]); } line('#f2c14e', .05, [x - .04, y - .34], [x + .04, y - .34]); // the glasses
+  g2.save(); g2.translate(x, y - .74); g2.rotate(-.07 + sway); disc(0, .03, .66, '#150f18', .13); disc(0, 0, .66, '#3a2c40', .12); // the hat
+  shape('#2a1f2d', () => { g2.moveTo(-.36, 0); g2.lineTo(-.43, -.62); g2.quadraticCurveTo(0, -.72, .43, -.62); g2.lineTo(.36, 0); g2.quadraticCurveTo(0, .09, -.36, 0); }); disc(0, -.62, .43, '#4a3a50', .07);
+  shape('#d8344a', () => { g2.moveTo(-.365, -.03); g2.lineTo(-.385, -.2); g2.quadraticCurveTo(0, -.11, .385, -.2); g2.lineTo(.365, -.03); g2.quadraticCurveTo(0, .06, -.365, -.03); }); line('rgb(255 255 255 / .16)', .05, [-.28, -.26], [-.32, -.54]);
+  for (let i = 0; i < 5; i++) disc(.24 + Math.cos(i * TAU / 5) * .075, -.14 + Math.sin(i * TAU / 5) * .075, .05, '#fff'); disc(.24, -.14, .05, '#ffc35c'); g2.restore();
+}
 // The queen wasp leans into her curves and bobs in the air. Sitting, she folds her wings and comes down to her shadow.
 function queen(b, x, y, t) {
   const up = b.lift ?? 1, sits = b.rest > 0, d = sits ? [0, 1] : [Math.sign(Math.round(Math.cos(b.turn ?? 1.6) * 2)), 0];
@@ -433,7 +452,7 @@ function queen(b, x, y, t) {
 function drawBoss(b, t) {
   const x = b.x + .5, y = b.y + .5, d = [Math.sign(b.tx - b.x), 0]; if (!(b.hurt > 0 && Math.floor(t * 14) % 2)) {
     if (b.kind !== 'matron') disc(x, y + .85, .95, 'rgb(0 0 0 / .2)', .2);
-    if (b.kind === 'mayor') { disc(x, y + .5, 1.15 + Math.sin(t * 5) * .05, '#9c3f66', .45); disc(x, y - .05, .72, '#c25b7c', .8); eyes(x, y - .35, d, .27, .19); g2.fillStyle = '#2a1f2d'; g2.fillRect(x - .5, y - .92, 1, .12); g2.fillRect(x - .32, y - 1.35, .64, .48); g2.fillStyle = '#ffc35c'; g2.fillRect(x - .32, y - 1.02, .64, .1); line('#5a1f3a', .07, [x - .25, y + .15], [x, y + .25], [x + .25, y + .15]); }
+    if (b.kind === 'mayor') mayor(x, y, d, t);
     else if (b.kind === 'matron') queen(b, x, y, t);
     else { const up = b.up === undefined ? 1 : Math.min(1, (t - b.up) / .6), full = Math.max(0, 1 - b.t / (b.span || 2)); puffball(x, y + .85, b.r * 1.08 * (.25 + .75 * up), t, full); }
   }
@@ -607,7 +626,7 @@ function effects() {
       if (!quiet) band.cry(e.type === 'win' ? 'portal' : e.type === 'plant' || e.type === 'bloom' ? 'magic' : Math.random() < .5 ? 'lick' : 'gulp', ac.currentTime, e.type === 'win' ? .5 : e.type === 'plant' ? .16 : .15);
     }
     if (e.type === 'seed') game.players[0].ate = game.clock; if (ac && soundOn && (['full', 'life', 'spot', 'drink', 'shoo', 'moth', 'snake', 'hiss', 'scare'].includes(e.type) || (e.type === 'nibble' && ac.currentTime > rustleAt))) { if (e.type === 'nibble') rustleAt = ac.currentTime + 1.5; if (!band) band = makePlayer(ac, ac.destination); band.cry(['snake', 'scare'].includes(e.type) ? 'hiss' : e.type, ac.currentTime + ({ full: .15, life: .5 }[e.type] || 0), { full: .6, life: .65, drink: .4, shoo: .3, moth: .35, snake: .22, hiss: .3, scare: .3, nibble: .07, spot: .6 }[e.type]); }
-    if (['foe', 'munch', 'melt', 'lady'].includes(e.type)) pops.push({ x: e.x, y: e.y, kind: e.type === 'foe' || e.type === 'melt' ? e.kind : '', size: 1, t: 0 }); else if (e.type === 'boss' && e.kind === 'beaten') pops.push({ x: e.x, y: e.y, kind: '', size: 2.4, t: 0 });
+    if (['foe', 'munch', 'melt', 'lady'].includes(e.type)) pops.push({ x: e.x, y: e.y, kind: e.type === 'foe' || e.type === 'melt' ? e.kind : '', size: 1, t: 0 }); else if (e.type === 'boss' && e.kind === 'beaten') for (let i = 0; i < 20; i++) smoke.push({ x: e.x + .5 + (Math.random() - .5) * 1.7, y: e.y + .5 + (Math.random() - .5) * 1.5, t: 0, life: .7 + Math.random() * .7 }); // a big pest simply vanishes in a soft cloud
     if (e.type === 'burst') {
       shake = .1; if (ac && soundOn && booms < 4) { if (!band) band = makePlayer(ac, ac.destination); band.boom(ac.currentTime + booms * .07, booms ? .6 : 1); booms++; }
       for (let i = 0; i < 14 && bits.length < 260; i++) { const a = i / 14 * TAU, v = 3 + Math.random() * 4; bits.push({ x: e.x + .5, y: e.y + .5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: .5, c: ['#ffffff', ...paint().icon][i % 4] }); }

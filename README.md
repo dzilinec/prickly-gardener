@@ -2,7 +2,7 @@
 
 A free browser game. A hungry hedgehog looks after a garden of twelve rooms. Fill its belly with seeds and save the garden from slugs and other pests before they eat it all. Burst diamonds to clear the mushrooms and find the hidden burrow.
 
-Made by a human and AI: the ideas, choices and play-testing are human, and the code, drawings and music were written with Claude, an AI model.
+Made by a human and AI: the ideas, choices and play-testing are human, and the code, drawings and music were written with Claude, an AI model. The one recorded sound is listed below.
 
 ## Play
 
@@ -35,6 +35,7 @@ The game is plain JavaScript with no libraries and no build step.
 | `view.js` | Drawing, menus, sound effects and the main loop |
 | `touch.js` | Touch controls and the status bar |
 | `music.js` | Music and animal sounds |
+| `hoho.js` | The mayor's laugh: a CC0 recording by Joseph Sardin, from [BigSoundBank](https://bigsoundbank.com) |
 | `tests/` | Automatic tests |
 
 A new room in `levels.js` is the easiest place to start. Add `?test` to the address and the menu lets you start any room directly, without saving anything.

@@ -4,7 +4,7 @@ import subprocess,re,html,os,sys,shutil,tempfile,concurrent.futures as cf
 sys.stdout.reconfigure(encoding='utf-8')
 D=os.path.dirname(os.path.abspath(__file__));os.chdir(os.path.dirname(D))
 T=os.path.join(tempfile.gettempdir(),'hedgehog-tests').replace('\\','/');S=T+'/site';shutil.rmtree(S,ignore_errors=True);os.makedirs(S)
-for f in('index.html','style.css','levels.js','rules.js','music.js','touch.js','view.js'):shutil.copy(f,S)
+for f in('index.html','style.css','levels.js','rules.js','hoho.js','music.js','touch.js','view.js'):shutil.copy(f,S)
 ch=next((p for p in('C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome') if os.path.exists(p)),None) or shutil.which('google-chrome') or shutil.which('chromium') or sys.exit('Chrome or Edge not found')
 h=open('index.html',encoding='utf-8').read()
 for n in('unit','fuzz','shot','audio','fx'):shutil.copy(f'{D}/{n}.js',S);open(f'{S}/{n}.html','w',encoding='utf-8').write(h.replace('</body>',f'<script src="{n}.js"></script></body>'))

@@ -3,12 +3,12 @@
    Each tune is rendered into a buffer when its room opens and then only looped, so playing it costs next to nothing. */
 // One tune for every room, in the order of the rooms, and the last one for the duel. Each has eight bars of eighth notes, in semitones above the root ('.' rests),
 // with one chord per bar ('m' is minor). The style sets the drums, the bass and the sound of the melody.
-const tune = (bpm, root, style, chords, lead, buzz = false) => ({ bpm, root, style, buzz, chords: chords.split(' ').map((c) => parseInt(c, 10)), minor: chords.split(' ').map((c) => c.endsWith('m')), lead: lead.split(' ').filter((n) => n !== '|').map((n) => (n === '.' ? null : +n)) });
+const tune = (bpm, root, style, chords, lead, buzz = false, jolly = false) => ({ bpm, root, style, buzz, jolly, chords: chords.split(' ').map((c) => parseInt(c, 10)), minor: chords.split(' ').map((c) => c.endsWith('m')), lead: lead.split(' ').filter((n) => n !== '|').map((n) => (n === '.' ? null : +n)) });
 const TUNES = [
   tune(126, 130.81, 'march', '0 7 9m 5 0 7 9m 5', '12 . 7 . 9 7 4 . | 2 . 4 7 . 4 2 . | 0 . 4 . 9 . 7 4 | 5 . 9 7 5 4 2 . | 12 . 7 . 9 7 4 . | 2 4 7 . 11 . 7 . | 9 . 12 11 9 . 4 . | 5 4 2 . 0 . . .'), // The Clearing
   tune(132, 116.54, 'hop', '0 5 0 7 0 5 7 0', '0 . 4 . 7 . 4 . | 9 . 5 . 12 . 9 . | 7 . 4 7 . 4 0 . | 2 . -1 2 7 . . . | 0 . 4 . 7 . 12 . | 9 12 9 5 . 9 . . | 11 . 7 . 2 4 5 2 | 4 . 0 . 0 . . .'), // Behind the Fence
   tune(104, 98, 'soft', '0 9m 5 7 0 4m 5 7', '7 . . 4 . 0 4 . | 9 . . 7 4 . . . | 5 . 9 . 12 . 9 . | 7 . . 11 . . 14 . | 12 . . 7 . 4 7 . | 11 . . 7 . 4 . . | 9 . 7 5 . 4 5 . | 2 . . -1 2 . . .'), // Old Orchard
-  tune(112, 98, 'stomp', '0m 0m 5m 0m 8 7 0m 7', '0 . 0 . 3 . 2 0 | 7 . . 6 7 . . . | 8 . 8 . 12 . 8 5 | 7 . 3 . 0 . . . | 8 . 12 . 15 . 12 8 | 7 . 11 . 14 . . . | 12 . 10 8 7 . 3 . | 2 . -1 . 2 . . .'), // Mayor Slug
+  tune(112, 98, 'stomp', '0m 0m 5m 0m 8 7 0m 7', '0 . 0 . 3 . 2 0 | 7 . . 6 7 . . . | 8 . 8 . 12 . 8 5 | 7 . 3 . 0 . . . | 8 . 12 . 15 . 12 8 | 7 . 11 . 14 . . . | 12 . 10 8 7 . 3 . | . . . . . . . .', false, true), // Mayor Slug
   tune(116, 110, 'march', '0m 8 3 10 0m 8 3 10', '7 . . 3 5 . 7 . | 8 . 7 . 3 . . . | 7 . 10 . 7 5 3 . | 5 . 2 . 5 . . . | 7 . . 3 5 . 7 . | 8 . 12 . 10 8 7 . | 10 . 7 . 3 . 5 . | 2 . 5 . 2 . . .'), // Wet Meadow
   tune(122, 123.47, 'soft', '0 2 5 0 9m 2 5 7', '4 7 . 12 . 7 4 . | 6 9 . 14 . 9 6 . | 5 9 . 12 . 9 5 . | 7 . 4 . 0 . . . | 12 . 9 . 4 . 9 . | 14 . 9 . 6 . 9 . | 12 . 9 7 5 . 9 . | 11 . 7 . 2 . . .'), // The Ford
   tune(138, 110, 'hop', '0m 0m 5m 5m 0m 0m 7 0m', '0 . . 12 . . 0 . | 3 . 0 . 7 . . . | 5 . . 17 . . 5 . | 8 . 5 . 12 . . . | 12 . 10 . 7 . 3 . | 7 . 3 . 0 . 3 . | 2 . 7 . 11 . 7 . | 12 . 7 . 0 . . .'), // Frog Maze
@@ -53,6 +53,8 @@ async function renderTune(tune, rate) {
       if (off) stab(.05, .5); if (i % 2 === 0) kick(.55); else tick(t, .06, .16); if (off) tick(t, .13, .3);
     }
   }
+  // The mayor laughs on the three beats of the last bar, where the melody makes room for him.
+  if (tune.jolly) { const s = ctx.createBufferSource(), v = ctx.createGain(); s.buffer = hoho(); v.gain.value = .95; s.connect(v); v.connect(out); s.start(28 * beat); }
   // A wasp flies through the tune from one side to the other, humming along with the chords.
   if (tune.buzz) for (let bar = 0; bar < 8; bar += 2) {
     const t = bar * 4 * beat, long = 7 * beat, c = tune.chords[bar], f = hertz(tune.root * 2, c > 7 ? c - 12 : c), body = ctx.createBiquadFilter(), v = ctx.createGain(), side = ctx.createStereoPanner(), shake = ctx.createOscillator(), depth = ctx.createGain(), from = bar % 4 ? .8 : -.8;
@@ -111,6 +113,12 @@ const CRIES = {
   beaten: [[0, .7, 320, 45, 'w', .9, .25, 13], [0, .5, 3000, 400, 'n', .5], ...[523, 659, 784, 1047].map((f, i) => [.65 + i * .11, i === 3 ? .5 : .12, f, f, 'q', .4])],
   dead: [[0, .16, 700, 1500, 's', .9], ...[659, 587, 494].map((f, i) => [.24 + i * .17, .16, f, f * .97, 'q', .5]), [.75, .5, 392, 150, 'q', .55, .07, 9], [1.2, .14, 130, 45, 's', 1]], // squeak, sad steps down, thump
 };
+// The recorded laugh from hoho.js, as loud as the made-up cries.
+function hoho() {
+  const raw = atob(HOHO), b = new AudioBuffer({ length: raw.length / 2, sampleRate: 24000 }), d = b.getChannelData(0); let top = 0;
+  for (let i = 0; i < d.length; i++) { d[i] = ((raw.charCodeAt(2 * i) | (raw.charCodeAt(2 * i + 1) << 8)) << 16 >> 16) / 32768; top = Math.max(top, Math.abs(d[i])); }
+  for (let i = 0; i < d.length; i++) d[i] *= .85 / top; return b;
+}
 function cry(rate, voices) {
   const b = new AudioBuffer({ length: Math.ceil(rate * (Math.max(...voices.map((v) => v[0] + v[1])) + .02)), sampleRate: rate }), d = b.getChannelData(0); let top = 0;
   for (const [at, len, from, to, wave, level, depth = 0, speed = 0, vowel] of voices) {
