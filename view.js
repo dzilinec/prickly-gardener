@@ -128,23 +128,26 @@ function bloom(x, y, n) { disc(x + .5, y + .84, .3, 'rgb(0 0 0 / .25)', .07); bl
 function piles(g) { patch(heap, (i) => +(g.grid[i] === LEAF), growth); patch(feed, (i) => g.seeds.get(i) || 0, (x, y, n) => seeds(n, id(x, y))); patch(beds, (i) => g.flowers.get(i) || 0, bloom); }
 // Everything that stands still is painted once and reused until the level or the size changes.
 function garden(g, w) {
-  const key = [cv.width, cv.height, g.level.name, Array.from(g.grid, (v) => (v === LEAF ? EMPTY : v)).join('')].join(); if (key === layerKey) return; layerKey = key;
+  const key = [cv.width, cv.height, g.level.name, Array.from(g.grid, (v) => (v === LEAF || v === WATER ? EMPTY : v)).join('')].join(); if (key === layerKey) return; layerKey = key;
   const main = g2; layer.width = cv.width; layer.height = cv.height; g2 = layer.getContext('2d'); g2.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
-  const cell = (x, y) => g.grid[id(x, y)], inside = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1, path = (x, y) => inside(x, y) && cell(x, y) !== STUMP && cell(x, y) !== WATER, all = (f) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f(x, y); };
+  const cell = (x, y) => g.grid[id(x, y)], inside = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1, all = (f) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f(x, y); };
   all((x, y) => { g2.fillStyle = w.grass[(x + y) % 2]; g2.fillRect(x, y, 1.02, 1.02); });
   // One plain bed of soil. Nothing here follows the cells, so no tiles show through.
   g2.fillStyle = w.soil[0]; g2.fillRect(1, 1, W - 2, H - 2); const sx = (i) => 1 + noise(i, 3, 50) * (W - 2), sy = (i) => 1 + noise(i, 7, 60) * (H - 2);
   for (let i = 0; i < 90; i++) { const r = .9 + noise(i, 1, 9) * 1.3, x = sx(i), y = sy(i), f = g2.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, i % 2 ? 'rgb(255 225 160 / .03)' : 'rgb(20 10 0 / .04)'); f.addColorStop(1, i % 2 ? 'rgb(255 225 160 / 0)' : 'rgb(20 10 0 / 0)'); g2.fillStyle = f; g2.fillRect(x - r, y - r, r * 2, r * 2); }
   // Small angular stones with a darker side and a lighter facet, not round glossy drops.
   g2.globalAlpha = .55; for (let i = 100; i < 800; i++) { const r = .018 + noise(i, 2, 4) ** 3 * .045, x = sx(i), y = sy(i), n = 5, pts = []; for (let k = 0; k < n; k++) { const a = k / n * TAU + noise(i, k, 21) * .7, q = r * (.7 + noise(i, k, 22) * .4); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q * .75]); } const stone = (dx, dy, s, c) => { g2.fillStyle = c; g2.beginPath(); pts.forEach(([px, py], k) => (k ? g2.lineTo : g2.moveTo).call(g2, x + (px - x) * s + dx, y + (py - y) * s + dy)); g2.closePath(); g2.fill(); }; stone(0, r * .25, 1, w.soil[2]); stone(0, 0, .8, w.soil[3]); stone(-r * .15, -r * .15, .45, w.soil[3]); } g2.globalAlpha = 1;
-  for (const [r, c] of [[.56, w.blade], [.51, '#e4d6a4'], [.45, '#3a9cc4'], [.36, '#5fbddc']]) all((x, y) => { if (inside(x, y) && cell(x, y) === WATER) { disc(x + .5, y + .5, r, c, r * .94); for (const [dx, dy] of [[1, 0], [0, 1]]) if (inside(x + dx, y + dy) && cell(x + dx, y + dy) === WATER) line(c, r * 1.8, [x + .5, y + .5], [x + .5 + dx, y + .5 + dy]); } });
-  all((x, y) => { if (inside(x, y) && cell(x, y) === WATER && noise(x, y, 8) > .4) { const a = noise(x, y, 9) * TAU, px = x + .62, py = y + .63; g2.fillStyle = '#2f8a3c'; g2.beginPath(); g2.moveTo(px, py); g2.ellipse(px, py, .19, .14, 0, a, a + 5.5); g2.fill(); if (noise(x, y, 10) > .5) { for (let i = 0; i < 5; i++) disc(px + Math.cos(i * 1.26) * .05, py - .03 + Math.sin(i * 1.26) * .04, .042, '#ffc4e0'); disc(px, py - .03, .03, '#ffd83d'); } } });
-
   all((x, y) => { if (!inside(x, y)) { g2.fillStyle = w.rim; g2.fillRect(x, y, 1.02, 1.02); } });
   for (let i = 1; i < (W - 2) * 2.5; i++) { const x = 1 + i / 2.5; disc(x, .98, .22, w.rim, .13); disc(x, H - .98, .22, w.rim, .13); } for (let i = 1; i < (H - 2) * 2.5; i++) { const y = 1 + i / 2.5; disc(.98, y, .13, w.rim, .22); disc(W - .98, y, .13, w.rim, .22); }
   all((x, y) => { if (inside(x, y)) return; for (let i = 0; i < 9; i++) blades(x + noise(x, y, i + 80), y + .2 + (i / 9) * .85, 4, [w.blade, w.light, w.grass[0]][i % 3], .24, i); for (let i = 0; i < 2; i++) if (noise(x, y, i + 90) > .22) flower(x + .25 + i * .5 + (noise(x, y, i + 92) - .5) * .2, y + .3 + noise(x, y, i + 94) * .4, noise(x, y, i + 96), 1.2); });
   all((x, y) => { if (!inside(x, y)) return; if (cell(x, y) === STUMP) vegetable(x, y, w); });
   g2 = main;
+}
+// Puddles come and go while a room is played, so they are painted every frame: repainting the whole garden for them would make the game stutter.
+function puddles(g, w) {
+  const cell = (x, y) => g.grid[id(x, y)], inside = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1, all = (f) => { for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) f(x, y); };
+  for (const [r, c] of [[.56, w.blade], [.51, '#e4d6a4'], [.45, '#3a9cc4'], [.36, '#5fbddc']]) all((x, y) => { if (inside(x, y) && cell(x, y) === WATER) { disc(x + .5, y + .5, r, c, r * .94); for (const [dx, dy] of [[1, 0], [0, 1]]) if (inside(x + dx, y + dy) && cell(x + dx, y + dy) === WATER) line(c, r * 1.8, [x + .5, y + .5], [x + .5 + dx, y + .5 + dy]); } });
+  all((x, y) => { if (inside(x, y) && cell(x, y) === WATER && noise(x, y, 8) > .4) { const a = noise(x, y, 9) * TAU, px = x + .62, py = y + .63; g2.fillStyle = '#2f8a3c'; g2.beginPath(); g2.moveTo(px, py); g2.ellipse(px, py, .19, .14, 0, a, a + 5.5); g2.fill(); if (noise(x, y, 10) > .5) { for (let i = 0; i < 5; i++) disc(px + Math.cos(i * 1.26) * .05, py - .03 + Math.sin(i * 1.26) * .04, .042, '#ffc4e0'); disc(px, py - .03, .03, '#ffd83d'); } } });
 }
 function butterflies(t) { if (calm.matches) return; for (let i = 0; i < 4; i++) { const x = (noise(i, 1, 1) * W + t * (.35 + i * .08) * (i % 2 ? 1 : -1)) % W, bx = (x + W) % W, by = (i % 2 ? H - .55 : .5) + Math.sin(t * 1.7 + i * 2) * .22, f = .35 + Math.abs(Math.sin(t * 9 + i)) * .65; for (const s of [-1, 1]) { disc(bx + s * .1 * f, by - .05, .11 * f, PETALS[[1, 2, 5, 4][i]], .12); disc(bx + s * .08 * f, by + .08, .075 * f, '#fff', .075); } line('#2b2233', .035, [bx, by - .1], [bx, by + .12]); } }
 // While rolling the hedgehog is seen from behind, turning as it goes and hopping a little.
@@ -472,7 +475,7 @@ function floating(n) { // a short message that rises from the hedgehog
 function exitSign(g, t) {
   const x = g.exit.x + .5, y = g.exit.y, p = g.players[0];
   if (g.open) { const b = y - .25 + Math.sin(t * 6) * .1; g2.fillStyle = '#d8344a'; g2.strokeStyle = '#fff3d0'; g2.lineWidth = .07; g2.beginPath(); g2.moveTo(x - .3, b - .35); g2.lineTo(x + .3, b - .35); g2.lineTo(x, b + .05); g2.closePath(); g2.stroke(); g2.fill(); return; }
-  g2.strokeStyle = '#fff3d0'; g2.lineWidth = .06; g2.setLineDash([.18, .12]); g2.beginPath(); g2.arc(x, y + .55, .52, 0, TAU); g2.stroke(); g2.setLineDash([]);
+  g2.strokeStyle = '#fff3d0'; g2.lineWidth = .06; g2.setLineDash([.18, .12]); g2.beginPath(); g2.ellipse(x, y + .37, .45, .39, 0, 0, TAU); g2.stroke(); g2.setLineDash([]);
   if (Math.hypot(p.x - g.exit.x, p.y - g.exit.y) > 2.2) return;
   const cx = cam.x + cam.w / 2, ty = cam.y + (cam.on ? .9 : .5); // on the rim, so it never hides the play area; on touch screens at the top of the picture
   g2.fillStyle = '#2a1f2d'; g2.beginPath(); g2.roundRect(cx - 3.6, ty - .35, 7.2, .7, .2); g2.fill();
@@ -482,10 +485,10 @@ function exitSign(g, t) {
 const sized = (x, y, k, f) => { g2.save(); g2.translate(x + .5, y + .87); g2.scale(k, k); g2.translate(-x - .5, -y - .87); f(); g2.restore(); };
 function draw() {
   const g = game, t = g.clock, w = WORLDS[g.level.world]; follow(g.players[0]); garden(g, w); piles(g); g2.clearRect(0, 0, W, H); g2.save(); if (shake > 0 && !calm.matches) g2.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
-  g2.drawImage(layer, 0, 0, W, H);
+  g2.drawImage(layer, 0, 0, W, H); puddles(g, w);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g.grid[id(x, y)] === WATER) { const q = (t * .3 + noise(x, y, 5)) % 1; g2.globalAlpha = 1 - q; g2.strokeStyle = '#e2f8ff'; g2.lineWidth = .035; g2.beginPath(); g2.ellipse(x + .4, y + .42, .06 + q * .24, .04 + q * .18, 0, 0, TAU); g2.stroke(); g2.globalAlpha = 1; }
   for (const b of g.burrows) { disc(b.x + .5, b.y + .55, .46, '#a08558', .38); disc(b.x + .5, b.y + .57, .4, '#7a6038', .31); disc(b.x + .5, b.y + .58, .34, '#1d150b', .26); disc(b.x + .5, b.y + .2, .08, b.k === 'A' ? '#ffc35c' : '#7cc2b4'); }
-  if (g.exit) { const x = g.exit.x + .5, y = g.exit.y + .5; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, q = noise(i, 2, 8); disc(x + Math.cos(a) * .41, y + .05 + Math.sin(a) * .38, .115 + q * .02, '#4d4a45'); disc(x + Math.cos(a) * .41 - .01, y + .03 + Math.sin(a) * .38, .095 + q * .02, q > .5 ? '#a9a59b' : '#8f8b82'); } disc(x, y + .1, .36, g.open ? '#ffd98a' : '#22161f', .31); if (!g.open) for (const s of [-.18, 0, .18]) line('#a87a4e', .07, [x + s, y - .17], [x + s, y + .36]); else whirl(x, y + .1, .35, t + after); }
+  if (g.exit) { const x = g.exit.x + .5, y = g.exit.y + .37; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, q = noise(i, 2, 8); disc(x + Math.cos(a) * .34, y + Math.sin(a) * .27, .095 + q * .02, '#4d4a45'); disc(x + Math.cos(a) * .34 - .01, y - .02 + Math.sin(a) * .27, .077 + q * .02, q > .5 ? '#a9a59b' : '#8f8b82'); } disc(x, y + .01, .29, g.open ? '#ffd98a' : '#22161f', .23); if (!g.open) for (const s of [-.15, 0, .15]) line('#a87a4e', .065, [x + s, y - .18], [x + s, y + .21]); else whirl(x, y + .02, .3, t + after); }
   g2.drawImage(feed, 0, 0, W, H); g2.drawImage(beds, 0, 0, W, H); g.gifts.forEach(gift); g2.drawImage(heap, 0, 0, W, H);
   younglings(g, t);
   warnings(g); g.balls.forEach((b) => appear(b, t));
