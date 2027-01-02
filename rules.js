@@ -178,6 +178,11 @@ class Game {
       if ((b.gift = (b.gift ?? 4) - dt) <= 0) { b.gift = 1; if (!p.roll && !this.gifts.some((o) => o.kind === 'roll')) { const d = this.distances(Math.round(p.x), Math.round(p.y)), near = []; for (let i = 0; i < N; i++) if (d[i] >= 2 && d[i] <= 7 && this.grid[i] === EMPTY && !this.burrowAt(...xy(i)) && !this.gifts.some((o) => id(o.x, o.y) === i) && Math.hypot(xy(i)[0] - b.x, xy(i)[1] - b.y) > 1.8) near.push(i); if (near.length) { const [x, y] = xy(this.pick(near)); this.gifts.push({ x, y, kind: 'roll', safe: CLOUD + .1 }); b.gift = PUFF.roll; } } } // rolling is the natural defence here, so the bonus keeps coming
     }
   }
+  // Whether the player touches the boss. The queen counts just as she is drawn in view.js: a wide body with a head on top, both lower while she sits. Her wings and the tips of the spines do not count.
+  touches(p) {
+    const b = this.boss, dx = p.x - b.x, dy = p.y - b.y; if (b.kind !== 'matron') return Math.hypot(dx, dy) < b.r + (b.kind === 'mayor' ? .12 : .2);
+    const low = (1 - (b.lift ?? 1)) * .3, R = .3; return (dx / (.8 + R)) ** 2 + ((dy - .15 - low) / (.62 + R)) ** 2 < 1 || Math.hypot(dx, dy + .4 - low) < .42 + R;
+  }
   // The queen wasp roams the meadow in loose curves, as a real wasp does. Now and then she sits down for a while, which makes her an easy target; a young wasp may fly up with her when she leaves.
   buzz(b, dt, rage, v0) {
     b.turn ??= this.rnd() * 6; b.fly ??= 5 + this.rnd() * 3; b.leg ??= 0; b.rest ??= 0; b.lift ??= 1;
@@ -277,7 +282,7 @@ class Game {
       if (this.snake) this.slither(dt);
       if (this.time <= 0) { const p = this.players[0]; if (p.alive) { p.alive = false; this.timeup = true; this.emit('dead', p.x, p.y); } }
     }
-    for (const p of this.players) if (p.alive && (cloud(p.x, p.y) || this.foes.some((f) => f.hurt <= 0 && !f.caught && !p.roll && Math.hypot(f.px - p.x, f.py - p.y) < .62) || (this.boss && this.boss.hurt <= 0 && !p.roll && Math.hypot(this.boss.x - p.x, this.boss.y - p.y) < this.boss.r + .2))) this.hurt(p);
+    for (const p of this.players) if (p.alive && (cloud(p.x, p.y) || this.foes.some((f) => f.hurt <= 0 && !f.caught && !p.roll && Math.hypot(f.px - p.x, f.py - p.y) < .62) || (this.boss && this.boss.hurt <= 0 && !p.roll && this.touches(p)))) this.hurt(p);
     const alive = this.players.filter((p) => p.alive);
     if (this.duel) { if (alive.length < 2 || this.time <= 0) this.result = { winner: alive.length === 1 ? alive[0].i : -1 }; }
     else if (!alive.length) this.result = { win: false };
