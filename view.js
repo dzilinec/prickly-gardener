@@ -45,7 +45,7 @@ function tone(f, to, len, type = 'triangle', vol = .09, at = ac.currentTime) { c
 let band = null, musicOn = true;
 function music() {
   if (!ac) return; if (!band) band = makePlayer(ac, ac.destination);
-  const n = LEVELS.indexOf(game.level); band.play(n < 0 ? LEVELS.length : n, soundOn && musicOn && !paused && !game.result, game.time <= SIEGE);
+  const n = LEVELS.indexOf(game.level); band.play(n < 0 ? LEVELS.length : n, soundOn && musicOn && !paused && !game.result, game.time <= SIEGE, !!game.level.boss && !game.boss); // a beaten mayor laughs no more
 }
 
 /* ---- Drawing, one unit is one cell ---- */

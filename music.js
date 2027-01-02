@@ -53,8 +53,6 @@ async function renderTune(tune, rate) {
       if (off) stab(.05, .5); if (i % 2 === 0) kick(.55); else tick(t, .06, .16); if (off) tick(t, .13, .3);
     }
   }
-  // The mayor laughs on the three beats of the last bar, where the melody makes room for him.
-  if (tune.jolly) { const s = ctx.createBufferSource(), v = ctx.createGain(); s.buffer = hoho(); v.gain.value = .95; s.connect(v); v.connect(out); s.start(28 * beat); }
   // A wasp flies through the tune from one side to the other, humming along with the chords.
   if (tune.buzz) for (let bar = 0; bar < 8; bar += 2) {
     const t = bar * 4 * beat, long = 7 * beat, c = tune.chords[bar], f = hertz(tune.root * 2, c > 7 ? c - 12 : c), body = ctx.createBiquadFilter(), v = ctx.createGain(), side = ctx.createStereoPanner(), shake = ctx.createOscillator(), depth = ctx.createGain(), from = bar % 4 ? .8 : -.8;
@@ -67,6 +65,8 @@ async function renderTune(tune, rate) {
   for (let k = 0; k < 2; k++) { const s = wet.getChannelData(k), d = loop.getChannelData(k); d.set(s.subarray(0, len)); for (let i = 0; i < tail; i++) d[i] += s[len + i]; }
   let sum = 0, top = 0; for (let k = 0; k < 2; k++) for (const v of loop.getChannelData(k)) { sum += v * v; top = Math.max(top, Math.abs(v)); } // every room is equally loud
   const k = Math.min(.95 / top, LOUD / Math.sqrt(sum / len / 2)); for (let c = 0; c < 2; c++) { const d = loop.getChannelData(c); for (let i = 0; i < len; i++) d[i] *= k; }
+  // The mayor laughs in the last bar, where the melody makes room for him. His laugh is a layer of its own, so that it can fall silent when he is gone.
+  if (tune.jolly) { const solo = new OfflineAudioContext(1, len, rate), s = solo.createBufferSource(), v = solo.createGain(); s.buffer = hoho(); v.gain.value = .95 * .72 * k; s.connect(v); v.connect(solo.destination); s.start(28 * beat); loop.laugh = await solo.startRendering(); }
   return loop;
 }
 
@@ -140,17 +140,21 @@ const tuneOf = (n) => made('tune' + n, () => renderTune(TUNES[n], RATE).catch(()
 (function prepare(jobs) { if (jobs.length) setTimeout(async () => { try { await jobs.shift()(); } catch { /* made later, when needed */ } prepare(jobs); }, 25); })([...PITCHES.map((_, i) => () => blastOf(i)), ...Object.keys(CRIES).map((k) => () => cryOf(k)), () => tuneOf(0)]);
 
 function makePlayer(ctx, out) {
-  const guard = ctx.createDynamicsCompressor(), music = ctx.createGain(), tunes = [], blasts = PITCHES.map((_, i) => blastOf(i)); let want = -1, speed = 1, source = null, playing = -1, turn = 0, loud = false;
+  const guard = ctx.createDynamicsCompressor(), music = ctx.createGain(), tunes = [], blasts = PITCHES.map((_, i) => blastOf(i)); let want = -1, speed = 1, source = null, voice = null, playing = -1, turn = 0, loud = false, hushed = false;
   guard.threshold.value = -6; guard.ratio.value = 12; guard.attack.value = .002; 
   // The last stage bends anything too loud instead of cutting it off, so even many sounds at once never crackle.
   const half = ctx.createGain(), bend = ctx.createWaveShaper(); half.gain.value = .5; bend.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i / 2048 - 1) * 2, a = Math.abs(x); return Math.sign(x) * (a < .6 ? a : .6 + .36 * Math.tanh((a - .6) / .36)); }); guard.connect(half); half.connect(bend); bend.connect(out);  music.gain.value = 0; music.connect(guard);
-  const start = () => { if (playing === want || !tunes[want] || !tunes[want].getChannelData) return; if (source) source.stop(); source = ctx.createBufferSource(); source.buffer = tunes[want]; source.loop = true; source.playbackRate.value = speed; source.connect(music); source.start(); playing = want; };
+  const laughing = ctx.createGain(); laughing.connect(music);
+  const stop = () => { if (source) source.stop(); if (voice) voice.stop(); source = voice = null; playing = -1; };
+  const layer = (buffer, to, at) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.playbackRate.value = speed; s.connect(to); s.start(at); return s; };
+  const start = () => { if (playing === want || !tunes[want] || !tunes[want].getChannelData) return; stop(); const at = ctx.currentTime; source = layer(tunes[want], music, at); if (tunes[want].laugh) voice = layer(tunes[want].laugh, laughing, at); playing = want; };
   return {
     // Called every frame; touches the audio graph only when something really changes.
-    play(n, on, fast) {
-      const s = fast ? 1.08 : 1; if (s !== speed) { speed = s; if (source) source.playbackRate.value = s; }
+    play(n, on, fast, hush = false) {
+      if (hush !== hushed) { hushed = hush; laughing.gain.setValueAtTime(hush ? 0 : 1, ctx.currentTime); }
+      const s = fast ? 1.08 : 1; if (s !== speed) { speed = s; for (const q of [source, voice]) if (q) q.playbackRate.value = s; }
       if (n !== want) { // a tune takes about 5 MB, so only the one for this room is kept
-        want = n; if (source) { source.stop(); source = null; playing = -1; } TUNES.forEach((_, k) => { if (k !== n) { delete tunes[k]; delete ready['tune' + k]; } });
+        want = n; stop(); TUNES.forEach((_, k) => { if (k !== n) { delete tunes[k]; delete ready['tune' + k]; } });
         if (!tunes[n]) tunes[n] = tuneOf(n).then((b) => { if (want === n) { tunes[n] = b; start(); } }); start();
       }
       if (on !== loud) { loud = on; music.gain.cancelScheduledValues(ctx.currentTime); music.gain.setTargetAtTime(on ? .6 : 0, ctx.currentTime, .05); }
