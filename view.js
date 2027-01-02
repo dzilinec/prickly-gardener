@@ -50,6 +50,14 @@ function music() {
 
 /* ---- Drawing, one unit is one cell ---- */
 const disc = (x, y, r, c, ry = r) => { g2.fillStyle = c; g2.beginPath(); g2.ellipse(x, y, r, ry, 0, 0, TAU); g2.fill(); };
+// A round thing lit from the upper left: colours of the lit side, the middle and the shaded rim.
+const lit = (x, y, r, a, b, c) => { const f = g2.createRadialGradient(x - r * .35, y - r * .45, r * .05, x, y, r * 1.05); f.addColorStop(0, a); f.addColorStop(.55, b); f.addColorStop(1, c); return f; };
+// The same light as a ready-made picture, laid over any flat shape to make it look round; k is its strength.
+let sheen = null;
+const gloss = (x, y, r, ry = r, k = 1) => {
+  if (!sheen) { const main = g2; sheen = document.createElement('canvas'); sheen.width = sheen.height = 96; g2 = sheen.getContext('2d'); disc(48, 48, 48, lit(48, 48, 48, 'rgb(255 255 255 / .5)', 'rgb(128 100 120 / 0)', 'rgb(10 0 20 / .48)')); g2 = main; }
+  const a = g2.globalAlpha; g2.globalAlpha = a * k; g2.drawImage(sheen, x - r, y - ry, r * 2, ry * 2); g2.globalAlpha = a;
+};
 const line = (c, w, ...p) => { g2.strokeStyle = c; g2.lineWidth = w; g2.lineCap = 'round'; g2.beginPath(); p.forEach(([x, y], i) => (i ? g2.lineTo(x, y) : g2.moveTo(x, y))); g2.stroke(); };
 const eyes = (x, y, d, gap = .1, r = .07) => { for (const s of [-gap, gap]) { disc(x + s, y, r, '#fff'); disc(x + s + d[0] * r * .4, y + d[1] * r * .4, r * .55, '#22161f'); } };
 const noise = (x, y, k) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5; return v - Math.floor(v); };
@@ -76,19 +84,23 @@ function roots(x, y, c, dark, lite) { // carrots or radishes that peek out of th
   for (const [a, b] of [[-.22, .02], [.22, .02], [0, .2]]) { for (let i = -2; i <= 2; i++) { const ex = x + a + i * .085, ey = y + b - .44 + Math.abs(i) * .06; line('#2f8a3c', .035, [x + a, y + b], [ex, ey]); for (const q of [.5, .7, .9]) for (const e of [-1, 1]) line(i % 2 ? '#7fd052' : '#54ae3e', .03, [x + a + i * .085 * q, y + b + (ey - y - b) * q], [x + a + i * .085 * q + e * .055, y + b + (ey - y - b) * q - .045]); } disc(x + a, y + b + .06, .155, dark, .165); disc(x + a, y + b + .045, .135, c, .145); line(dark, .02, [x + a - .06, y + b + .08], [x + a + .02, y + b + .08]); disc(x + a - .05, y + b - .005, .035, lite); }
 }
 function pumpkin(x, y) { y += .04; disc(x, y + .02, .46, '#b3500f', .37); for (const [a, r, c] of [[-.28, .17, '#e8761a'], [.28, .17, '#e8761a'], [-.15, .19, '#f58d24'], [.15, .19, '#f58d24'], [0, .16, '#ffa63b']]) { disc(x + a, y, r + .015, '#c9600f', .355); disc(x + a, y - .005, r - .012, c, .335); } disc(x - .2, y - .16, .05, '#ffe0a0', .09); line('#4c7a2a', .1, [x, y - .3], [x + .07, y - .45]); at(x + .06, y - .32, -.3, () => curl('#58b54a', '#97da6c', .34, .13)); g2.strokeStyle = '#4c9a2b'; g2.lineWidth = .03; g2.beginPath(); g2.arc(x - .16, y - .38, .07, 0, 5); g2.stroke(); }
+const TALL = .13; // how far a bed rises above the soil
 function vegetable(cx, cy, w) {
-  const x = cx + .5, y = cy + .5, kind = w.veg[Math.floor(noise(cx, cy, 7) * w.veg.length)]; for (const [e, c] of [[.03, w.blade], [0, w.rim], [-.07, w.grass[0]]]) { g2.fillStyle = c; g2.beginPath(); g2.roundRect(cx - e, cy - e + (e > 0 ? .03 : 0), 1 + e * 2, 1 + e * 2, .16); g2.fill(); }
+  const x = cx + .5, y = cy + .5, kind = w.veg[Math.floor(noise(cx, cy, 7) * w.veg.length)];
+  const wall = g2.createLinearGradient(0, cy + .85, 0, cy + 1.06); wall.addColorStop(0, w.blade); wall.addColorStop(1, '#173a1c'); g2.fillStyle = wall; g2.beginPath(); g2.roundRect(cx - .03, cy + .1, 1.06, .96, .16); g2.fill();
+  g2.save(); g2.translate(0, -TALL); for (const [e, c] of [[.03, w.blade], [0, w.rim], [-.07, w.grass[0]]]) { g2.fillStyle = c; g2.beginPath(); g2.roundRect(cx - e, cy - e + (e > 0 ? .03 : 0), 1 + e * 2, 1 + e * 2, .16); g2.fill(); }
   for (const [a, b] of [[-.4, -.32], [-.13, -.4], [.14, -.4], [.4, -.32], [-.43, .02], [.43, .02], [-.43, .3], [.43, .3]]) blades(x + a, y + b, 3, a * b > 0 ? w.blade : w.light, .16, 5); if (noise(cx, cy, 11) > .4) flower(x + (noise(cx, cy, 12) > .5 ? .41 : -.41), y - .4, noise(cx, cy, 13), .8);
-  disc(x, y + .1, .44, 'rgb(20 60 20 / .3)', .4);
+  line('rgb(255 255 255 / .3)', .03, [cx + .14, cy + .05], [cx + .86, cy + .05]); disc(x + .04, y + .12, .46, 'rgb(10 40 15 / .42)', .41);
   if (HEADS[kind]) head(x, y, HEADS[kind]); else if (kind === 'tomato') bush(x, y, '#f0382b', '#a81c1c'); else if (kind === 'aubergine') bush(x, y, '#7a3fb0', '#41206a', true); else if (kind === 'carrot') roots(x, y, '#ff8a24', '#c9560f', '#ffd09a'); else if (kind === 'radish') roots(x, y, '#ee3f78', '#a81c50', '#ffc3d8'); else pumpkin(x, y);
-  for (let i = 0; i < 4; i++) blades(x - .36 + i * .24, y + .53, 3, i % 2 ? w.light : w.blade, .14, i + 30);
+  if (HEADS[kind]) gloss(x, y, .45, .45, .85); else if (kind === 'pumpkin') gloss(x, y + .04, .45, .36, .9); else gloss(x, y, .42, .42, .45);
+  for (let i = 0; i < 4; i++) blades(x - .36 + i * .24, y + .53, 3, i % 2 ? w.light : w.blade, .14, i + 30); g2.restore();
 }
 // One real mushroom per cell: fly agaric, penny bun or chanterelle, each a little different in size and tilt.
 function growth(cx, cy) {
   const n = noise(cx, cy, 6), kind = n < .5 ? 'agaric' : n < .8 ? 'bun' : 'chanterelle', size = .92 + noise(cx, cy, 14) * .12, tilt = (noise(cx, cy, 15) - .5) * .16, flip = noise(cx, cy, 16) > .5 ? 1 : -1;
   const shade = (x, y, r, ...c) => { const f = g2.createRadialGradient(x, y, 0, x, y, r); c.forEach((q, i) => f.addColorStop(i / (c.length - 1), q)); return f; }, across = (w, ...c) => { const f = g2.createLinearGradient(-w, 0, w, 0); c.forEach((q, i) => f.addColorStop(i / (c.length - 1), q)); return f; };
   const shape = (fill, f) => { g2.fillStyle = fill; g2.beginPath(); f(); g2.fill(); };
-  disc(cx + .54, cy + .91, .34, 'rgb(0 0 0 / .32)', .085);
+  at(cx + .66, cy + .87, -.22, () => { disc(0, 0, .42, 'rgb(0 0 0 / .16)', .15); disc(-.06, .01, .33, 'rgb(0 0 0 / .26)', .1); });
   at(cx + .5, cy + .92, tilt, () => {
     if (kind === 'agaric') {
       shape(across(.15, '#fffaf0', '#f6ecd8', '#c3b08e'), () => { g2.moveTo(-.065, -.5); g2.quadraticCurveTo(-.07, -.2, -.12, -.08); g2.quadraticCurveTo(-.13, .02, 0, .02); g2.quadraticCurveTo(.13, .02, .12, -.08); g2.quadraticCurveTo(.07, -.2, .065, -.5); });
@@ -137,6 +149,9 @@ function garden(g, w) {
   for (let i = 0; i < 90; i++) { const r = .9 + noise(i, 1, 9) * 1.3, x = sx(i), y = sy(i), f = g2.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, i % 2 ? 'rgb(255 225 160 / .03)' : 'rgb(20 10 0 / .04)'); f.addColorStop(1, i % 2 ? 'rgb(255 225 160 / 0)' : 'rgb(20 10 0 / 0)'); g2.fillStyle = f; g2.fillRect(x - r, y - r, r * 2, r * 2); }
   // Small angular stones with a darker side and a lighter facet, not round glossy drops.
   g2.globalAlpha = .55; for (let i = 100; i < 800; i++) { const r = .018 + noise(i, 2, 4) ** 3 * .045, x = sx(i), y = sy(i), n = 5, pts = []; for (let k = 0; k < n; k++) { const a = k / n * TAU + noise(i, k, 21) * .7, q = r * (.7 + noise(i, k, 22) * .4); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q * .75]); } const stone = (dx, dy, s, c) => { g2.fillStyle = c; g2.beginPath(); pts.forEach(([px, py], k) => (k ? g2.lineTo : g2.moveTo).call(g2, x + (px - x) * s + dx, y + (py - y) * s + dy)); g2.closePath(); g2.fill(); }; stone(0, r * .25, 1, w.soil[2]); stone(0, 0, .8, w.soil[3]); stone(-r * .15, -r * .15, .45, w.soil[3]); } g2.globalAlpha = 1;
+  // Shadows on the soil: from the lawn around it and from the raised beds.
+  for (const [x1, y1, ww, hh] of [[0, .75, W, 0], [.45, 0, 0, H]]) { const f = ww ? g2.createLinearGradient(0, 1, 0, 1 + y1) : g2.createLinearGradient(1, 0, 1 + x1, 0); f.addColorStop(0, 'rgb(0 0 0 / .5)'); f.addColorStop(1, 'rgb(0 0 0 / 0)'); g2.fillStyle = f; g2.fillRect(1, 1, ww ? W - 2 : x1, ww ? y1 : H - 2); }
+  for (const [e, c] of [[.1, .12], [.05, .14], [0, .18]]) { g2.fillStyle = `rgb(0 0 0 / ${c})`; g2.beginPath(); all((x, y) => { if (inside(x, y) && cell(x, y) === STUMP) g2.roundRect(x + .1 - e, y + .16 - e, 1.02 + e * 2, 1 + e * 2, .18 + e); }); g2.fill(); }
   all((x, y) => { if (!inside(x, y)) { g2.fillStyle = w.rim; g2.fillRect(x, y, 1.02, 1.02); } });
   for (let i = 1; i < (W - 2) * 2.5; i++) { const x = 1 + i / 2.5; disc(x, .98, .22, w.rim, .13); disc(x, H - .98, .22, w.rim, .13); } for (let i = 1; i < (H - 2) * 2.5; i++) { const y = 1 + i / 2.5; disc(.98, y, .13, w.rim, .22); disc(W - .98, y, .13, w.rim, .22); }
   all((x, y) => { if (inside(x, y)) return; for (let i = 0; i < 9; i++) blades(x + noise(x, y, i + 80), y + .2 + (i / 9) * .85, 4, [w.blade, w.light, w.grass[0]][i % 3], .24, i); for (let i = 0; i < 2; i++) if (noise(x, y, i + 90) > .22) flower(x + .25 + i * .5 + (noise(x, y, i + 92) - .5) * .2, y + .3 + noise(x, y, i + 94) * .4, noise(x, y, i + 96), 1.2); });
@@ -154,15 +169,20 @@ function butterflies(t) { if (calm.matches) return; for (let i = 0; i < 4; i++) 
 function rollBall(p, t) {
   const hop = p.moving ? Math.abs(Math.sin(t * 16)) * .07 : 0, turn = (p.x + p.y) * 2;
   disc(p.x + .5, p.y + .86, .3 - hop, 'rgb(0 0 0 / .22)', .08);
-  at(p.x + .5, p.y + .5 - hop, turn, () => hedgehog({ ...p, x: -.5, y: -.5, dir: [0, -1], safe: 0, moving: false, dashing: false, fresh: 0 }, t));
+  at(p.x + .5, p.y + .5 - hop, turn, () => hedgehog({ ...p, x: -.5, y: -.5, dir: [0, -1], safe: 0, moving: false, dashing: false, fresh: 0, flat: true }, t)); shade(p.x + .5, p.y + .5 - hop); // the light stays where it is while the ball turns
 }
+// Light from the upper left and a shaded belly.
+const shade = (x, y) => disc(x, y - .02, .4, lit(x, y - .02, .4, 'rgb(255 236 226 / .34)', 'rgb(90 50 70 / 0)', 'rgb(18 6 20 / .5)'), .37);
 function hedgehog(p, t) {
   const x = p.x + .5, y = p.y + .5 + (p.moving ? Math.abs(Math.sin(t * (p.dashing ? 22 : 14))) * -.05 : 0), [dx, dy] = p.dir; if (p.safe > 0 && Math.floor(t * 12) % 2) g2.globalAlpha = .45;
-  disc(x, y + .37, .3, 'rgb(0 0 0 / .2)', .09); for (const s of [-.14, .14]) disc(x + s, y + .33 - (p.moving ? Math.max(0, Math.sin(t * 14) * Math.sign(s)) * .06 : 0), .09, '#3a2430', .06);
+  if (!p.flat) { disc(x + .05, y + .38, .43, 'rgb(0 0 0 / .16)', .13); disc(x + .02, y + .37, .31, 'rgb(0 0 0 / .24)', .09); } for (const s of [-.14, .14]) disc(x + s, y + .33 - (p.moving ? Math.max(0, Math.sin(t * 14) * Math.sign(s)) * .06 : 0), .09, '#3a2430', .06);
   g2.fillStyle = '#ffe9bd'; g2.beginPath(); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = i % 2 ? .4 : .52; g2.lineTo(x + Math.cos(a) * r, y - .02 + Math.sin(a) * r * .92); } g2.fill();
   g2.fillStyle = '#4a2f3a'; g2.beginPath(); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = i % 2 ? .34 : .47; g2.lineTo(x + Math.cos(a) * r, y - .02 + Math.sin(a) * r * .92); } g2.fill();
+  // Shorter and lighter rows of quills towards the top make the back round.
+  for (const [c, out, up] of [['#5d3c4a', .37, .045], ['#714c5b', .26, .08], ['#87606d', .15, .105]]) { g2.fillStyle = c; g2.beginPath(); for (let i = 0; i < 26; i++) { const a = (i + .5) / 26 * TAU, r = i % 2 ? out * .74 : out; g2.lineTo(x + Math.cos(a) * r, y - .02 - up + Math.sin(a) * r * .9); } g2.fill(); }
   for (let i = 0; i < 20; i++) { const a = i * 2.4, r = .06 + i * .016; line(i % 3 ? '#77505c' : '#b58a78', .028, [x + Math.cos(a) * r, y - .04 + Math.sin(a) * r * .9], [x + Math.cos(a) * (r + .08), y - .04 + Math.sin(a) * (r + .08) * .9]); }
-  if (dy >= 0 || dx) { const fx = x + dx * .15, fy = y + .05; disc(fx, fy, .265, '#c9966a', .235); disc(fx, fy, .25, '#f7d9ae', .22); for (const s of [-.15, .15]) disc(fx + s, fy + .06, .05, '#ff9d8f', .035); eyes(fx + dx * .04, fy - .05, p.dir, .1, .065); disc(fx + dx * .2, fy + .07, .055, '#22161f'); disc(fx + dx * .2 - .015, fy + .052, .016, '#fff'); if (t - (p.ate ?? -9) < .3) { const o = Math.abs(Math.sin((t - p.ate) * 21)); disc(fx + dx * .1, fy + .135, .06, '#5a1f22', .015 + o * .045); disc(fx + dx * .1, fy + .15 + o * .02, .03, '#f08a8a', .01 + o * .015); for (const q of [-1, 1]) disc(fx + q * .16, fy + .09, .05 + o * .015, '#ffb3a0', .045); } const lick = (t - (p.ate ?? -9) - .28) / .4; if (lick > 0 && lick < 1) { const q = Math.sin((lick - .5) * Math.PI) * .085; disc(fx + dx * .1 + q, fy + .15, .045, '#b8434f', .036); disc(fx + dx * .1 + q, fy + .148, .034, '#f58a94', .026); } g2.strokeStyle = '#7d4a3a'; g2.lineWidth = .022; g2.beginPath(); g2.arc(fx + dx * .1, fy + .1, .06, .3, 2.8); g2.stroke(); }
+  if (!p.flat) shade(x, y);
+  if (dy >= 0 || dx) { const fx = x + dx * .15, fy = y + .05; disc(fx + .015, fy + .03, .285, 'rgb(30 12 24 / .35)', .25); disc(fx, fy, .265, '#b9835a', .235); disc(fx, fy, .25, lit(fx, fy, .25, '#fff3da', '#f8dcb3', '#dca878'), .22); for (const s of [-.15, .15]) disc(fx + s, fy + .06, .05, '#ff9d8f', .035); eyes(fx + dx * .04, fy - .05, p.dir, .1, .065); disc(fx + dx * .2, fy + .07, .055, '#22161f'); disc(fx + dx * .2 - .015, fy + .052, .016, '#fff'); if (t - (p.ate ?? -9) < .3) { const o = Math.abs(Math.sin((t - p.ate) * 21)); disc(fx + dx * .1, fy + .135, .06, '#5a1f22', .015 + o * .045); disc(fx + dx * .1, fy + .15 + o * .02, .03, '#f08a8a', .01 + o * .015); for (const q of [-1, 1]) disc(fx + q * .16, fy + .09, .05 + o * .015, '#ffb3a0', .045); } const lick = (t - (p.ate ?? -9) - .28) / .4; if (lick > 0 && lick < 1) { const q = Math.sin((lick - .5) * Math.PI) * .085; disc(fx + dx * .1 + q, fy + .15, .045, '#b8434f', .036); disc(fx + dx * .1 + q, fy + .148, .034, '#f58a94', .026); } g2.strokeStyle = '#7d4a3a'; g2.lineWidth = .022; g2.beginPath(); g2.arc(fx + dx * .1, fy + .1, .06, .3, 2.8); g2.stroke(); }
   const [cloth, fold] = p.i ? ['#2c8c99', '#1b626c'] : ['#d8344a', '#9c1f33'];
   if (dx) { // from the side the scarf hugs the neck under the chin and its ends flutter behind
     const nx = x + dx * .15, ny = y + .05, wave = Math.sin(t * (p.moving ? 16 : 3)) * (p.moving ? .035 : .012), kx = nx - dx * .235, ky = ny + .13;
@@ -293,7 +313,7 @@ function wand(p, x, y, t) {
 // A puffball of the given radius standing on the ground at (x, y): round, pale and freckled, with a little mouth on top. ripe 0..1 makes it look awake and ready to puff.
 function puffball(x, y, r, t, ripe, face = true) {
   const sh = ripe > .8 ? Math.sin(t * 38) * r * .03 : 0, w = r * (1 + Math.sin(t * 3 + x) * .025), cy = y - r * .88; x += sh;
-  disc(x, y + r * .04, r * .95, 'rgb(0 0 0 / .22)', r * .22); disc(x, y - r * .08, r * .42, '#cbb58a', r * .2); disc(x, cy, w + .035, '#fff6dc', r * .93 + .035); disc(x, cy, w, '#d9c59b', r * .93); disc(x - r * .07, cy - r * .07, w * .88, '#eedfbd', r * .8); disc(x - r * .22, cy - r * .3, r * .46, '#fbf3de', r * .34);
+  disc(x, y + r * .04, r * .95, 'rgb(0 0 0 / .22)', r * .22); disc(x, y - r * .08, r * .42, '#cbb58a', r * .2); disc(x, cy, w + .035, '#fff6dc', r * .93 + .035); disc(x, cy, w, '#d9c59b', r * .93); disc(x - r * .07, cy - r * .07, w * .88, '#eedfbd', r * .8); disc(x - r * .22, cy - r * .3, r * .46, '#fbf3de', r * .34); gloss(x, cy, w, r * .93, .75);
   for (let i = 0; i < 9; i++) { const a = i * 2.4 + 1, d = r * (.3 + (i % 4) * .17); disc(x + Math.cos(a) * d, cy + Math.sin(a) * d * .9, r * (.035 + (i % 3) * .014), '#b99c68'); }
   disc(x, cy - r * .88, r * (.17 + ripe * .07), '#8d6f45', r * .085); disc(x, cy - r * .88, r * (.1 + ripe * .06), '#3d2c1a', r * .045);
   if (!face) { for (const s of [-1, 1]) line('#5f4a2e', r * .05, [x + s * r * .32, cy + r * .02], [x + s * r * .22, cy + r * .07], [x + s * r * .12, cy + r * .02]); return; } // still asleep
@@ -350,32 +370,32 @@ function seeds(n, i) {
   }); }
 }
 function gift(o) {
-  const x = o.x + .5, y = o.y + .5; g2.globalAlpha = .55; disc(x, y, .47, '#fff'); g2.globalAlpha = 1; disc(x, y, .41, '#43304a'); disc(x, y, .36, '#ffe6a8'); const c = '#43304a';
+  const x = o.x + .5, y = o.y + .5; g2.globalAlpha = .55; disc(x, y, .47, '#fff'); g2.globalAlpha = 1; disc(x + .04, y + .08, .46, 'rgb(0 0 0 / .3)'); disc(x, y, .41, '#43304a'); disc(x, y, .36, '#ffe6a8'); gloss(x, y, .36, .36, .6); const c = '#43304a';
   if (o.kind === 'ball') gemShape(x, y, .62); else if (o.kind === 'range') { line(c, .08, [x - .22, y], [x + .22, y]); line(c, .08, [x, y - .22], [x, y + .22]); } else if (o.kind === 'speed') { for (const s of [-.12, .06]) line(c, .08, [x + s, y - .16], [x + s + .14, y], [x + s, y + .16]); }
   else if (o.kind === 'roll') { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; line(c, .05, [x + Math.cos(a) * .17, y + Math.sin(a) * .17], [x + Math.cos(a) * .32, y + Math.sin(a) * .32]); } disc(x, y, .17, '#ff9ad5'); } else if (o.kind === 'remote') { disc(x, y + .08, .13, c); line(c, .06, [x, y], [x + .1, y - .22]); disc(x + .1, y - .22, .06, '#d8344a'); }
   else { disc(x - .08, y - .05, .11, '#d8344a'); disc(x + .08, y - .05, .11, '#d8344a'); g2.fillStyle = '#d8344a'; g2.beginPath(); g2.moveTo(x - .18, y); g2.lineTo(x + .18, y); g2.lineTo(x, y + .22); g2.fill(); }
 }
 function foe(f, t) {
-  const x = f.px + .5, y = f.py + .5, d = f.dir, w = Math.sin(t * 10 + f.x); if (f.hurt > 0 && Math.floor(t * 14) % 2) return; disc(x, y + .34, .3, 'rgb(0 0 0 / .18)', .08);
-  if (f.kind === 'slug') { disc(x, y + .17, .38 + w * .03, '#c25b7c', .17); disc(x + d[0] * .16, y, .2, '#dd7c99', .24); for (const s of [-.24, -.08, .08, .24]) disc(x + s, y + .2, .04, '#f3a6bd', .03); disc(x - .06, y - .1, .06, '#ffc7d8', .035); for (const s of [-.08, .08]) line('#dd7c99', .045, [x + d[0] * .18 + s, y - .12], [x + d[0] * .18 + s * 1.5, y - .3]); eyes(x + d[0] * .18, y - .17, d, .09); }
+  const x = f.px + .5, y = f.py + .5, d = f.dir, w = Math.sin(t * 10 + f.x); if (f.hurt > 0 && Math.floor(t * 14) % 2) return; disc(x + .07, y + .36, .4, 'rgb(0 0 0 / .15)', .13); disc(x + .02, y + .34, .31, 'rgb(0 0 0 / .22)', .09);
+  if (f.kind === 'slug') { disc(x, y + .17, .38 + w * .03, '#c25b7c', .17); disc(x + d[0] * .16, y, .2, '#dd7c99', .24); gloss(x, y + .17, .38 + w * .03, .17, .8); gloss(x + d[0] * .16, y, .2, .24, .8); for (const s of [-.24, -.08, .08, .24]) disc(x + s, y + .2, .04, '#f3a6bd', .03); disc(x - .06, y - .1, .06, '#ffc7d8', .035); for (const s of [-.08, .08]) line('#dd7c99', .045, [x + d[0] * .18 + s, y - .12], [x + d[0] * .18 + s * 1.5, y - .3]); eyes(x + d[0] * .18, y - .17, d, .09); }
   else if (f.kind === 'beetle') {
     const c = f.rush ? ['#b85c00', '#ffa31f'] : ['#23487c', '#4482cc'], big = f.big || 0; for (const q of [-.15, .05, .25]) line('#22161f', .05, [x - .4, y + q + w * .03], [x + .4, y + q - w * .03]);
-    disc(x, y + .04, .32, c[0], .34); disc(x, y + .02, .28, c[1], .29); line(c[0], .04, [x, y - .2], [x, y + .34]); disc(x - .12, y - .12, .06, 'rgb(255 255 255 / .6)', .035);
+    disc(x, y + .04, .32, c[0], .34); disc(x, y + .02, .28, c[1], .29); line(c[0], .04, [x, y - .2], [x, y + .34]); gloss(x, y + .03, .32, .33); disc(x - .12, y - .12, .06, 'rgb(255 255 255 / .6)', .035);
     const hx = x + d[0] * .2, hy = y + d[1] * .2 - .1, a = Math.atan2(d[1], d[0]); for (const q of [-1, 1]) at(hx, hy, a, () => line('#1c2f4f', .065, [.08, q * .1], [.26, q * .19], [.38, q * .06])); disc(hx, hy, .17, '#1c2f4f'); if (big > .05) for (const q of [-1, 1]) disc(hx + d[0] * .02 + q * (.07 + big * .055), hy - .03 - big * .05, .05 + big * .085, '#1c2f4f'); eyes(hx + d[0] * .02, hy - .03 - big * .05, d, .07 + big * .055, .05 + big * .068); // eyes on stalks when it has spotted you
    
   }
-  else if (f.kind === 'wasp') { const sat = f.rest > 0, z = sat ? y + .1 : y - .1 + w * .04; for (const s of [-1, 1]) if (sat) at(x + s * .17, z - .16, s * .9, () => disc(0, 0, .1, 'rgb(255 255 255 / .75)', .2)); else disc(x + s * .25, z - .15, .2, 'rgb(255 255 255 / .7)', .11 + Math.abs(Math.sin(t * 40)) * .07); disc(x, z, .29, '#a8691a', .25); disc(x, z, .27, '#ffc935', .23); disc(x, z - .11, .14, '#ffeb9a', .05); g2.fillStyle = '#3a2430'; g2.fillRect(x - .12, z - .2, .08, .4); g2.fillRect(x + .06, z - .2, .08, .4); disc(x + d[0] * .22, z, .15, '#3a2430'); eyes(x + d[0] * .24, z - .03, d, .06, .05); }
-  else if (f.kind === 'snail') { disc(x, y + .24, .38, '#8fa65a', .12); disc(x + d[0] * .28, y + .05, .13, '#a9c06f', .2); eyes(x + d[0] * .28, y - .1, d, .06, .05); if (f.hp > 1) { disc(x - d[0] * .07, y - .02, .29, '#a5643c'); disc(x - d[0] * .07, y - .02, .18, '#d69a62'); disc(x - d[0] * .07, y - .02, .08, '#a5643c'); disc(x - d[0] * .07 - .1, y - .15, .05, 'rgb(255 255 255 / .6)', .03); } }
-  else { disc(x, y, .29, '#e9dcc0'); for (const [lc, lw] of [['#e9dcc0', .1], ['#22161f', .05]]) for (const s of [-1, 1]) for (const k of [-.2, 0, .2]) line(lc, lw, [x, y], [x + s * .3, y + k - .14 + w * .04], [x + s * .42, y + k + .16]); disc(x, y, .25, '#3a2430'); disc(x - .05, y - .05, .17, '#5a3a4c'); disc(x, y + .06, .1, '#e6c14a'); line('#3a2430', .03, [x - .06, y + .06], [x + .06, y + .06]); eyes(x, y - .1, d, .09, .06); }
+  else if (f.kind === 'wasp') { const sat = f.rest > 0, z = sat ? y + .1 : y - .1 + w * .04; for (const s of [-1, 1]) if (sat) at(x + s * .17, z - .16, s * .9, () => disc(0, 0, .1, 'rgb(255 255 255 / .75)', .2)); else disc(x + s * .25, z - .15, .2, 'rgb(255 255 255 / .7)', .11 + Math.abs(Math.sin(t * 40)) * .07); disc(x, z, .29, '#a8691a', .25); disc(x, z, .27, '#ffc935', .23); disc(x, z - .11, .14, '#ffeb9a', .05); g2.fillStyle = '#3a2430'; g2.fillRect(x - .12, z - .2, .08, .4); g2.fillRect(x + .06, z - .2, .08, .4); gloss(x, z, .28, .24); disc(x + d[0] * .22, z, .15, '#3a2430'); eyes(x + d[0] * .24, z - .03, d, .06, .05); }
+  else if (f.kind === 'snail') { disc(x, y + .24, .38, '#8fa65a', .12); disc(x + d[0] * .28, y + .05, .13, '#a9c06f', .2); gloss(x + d[0] * .28, y + .05, .13, .2, .7); eyes(x + d[0] * .28, y - .1, d, .06, .05); if (f.hp > 1) { disc(x - d[0] * .07, y - .02, .29, '#a5643c'); disc(x - d[0] * .07, y - .02, .18, '#d69a62'); disc(x - d[0] * .07, y - .02, .08, '#a5643c'); gloss(x - d[0] * .07, y - .02, .29); disc(x - d[0] * .07 - .1, y - .15, .05, 'rgb(255 255 255 / .6)', .03); } }
+  else { disc(x, y, .29, '#e9dcc0'); for (const [lc, lw] of [['#e9dcc0', .1], ['#22161f', .05]]) for (const s of [-1, 1]) for (const k of [-.2, 0, .2]) line(lc, lw, [x, y], [x + s * .3, y + k - .14 + w * .04], [x + s * .42, y + k + .16]); disc(x, y, .25, '#3a2430'); disc(x - .05, y - .05, .17, '#5a3a4c'); gloss(x, y, .25, .25, .9); disc(x, y + .06, .1, '#e6c14a'); line('#3a2430', .03, [x - .06, y + .06], [x + .06, y + .06]); eyes(x, y - .1, d, .09, .06); }
 }
 function ladybird(l, t) { // the helper: seen from above, always red with black spots
-  const x = l.px + .5, y = l.py + .5, chew = l.chew > 0, w = chew || l.spray ? 0 : Math.sin(t * 13); disc(x, y + .3, .33, 'rgb(0 0 0 / .25)', .1);
+  const x = l.px + .5, y = l.py + .5, chew = l.chew > 0, w = chew || l.spray ? 0 : Math.sin(t * 13); disc(x + .07, y + .13, .37, 'rgb(0 0 0 / .3)', .35);
   at(x, y, Math.atan2(l.dir[1], l.dir[0]), () => {
     for (const s of [-1, 1]) for (const [k, a] of [[-.16, 1], [.02, -1], [.18, 1]]) line('#1b1516', .05, [k, s * .22], [k + a * w * .05, s * .4]); for (const s of [-1, 1]) { line('#1b1516', .03, [.34, s * .07], [.46, s * .17 + w * .01]); disc(.46, s * .17 + w * .01, .032, '#1b1516'); }
       const m = chew ? Math.abs(Math.sin(t * 16)) * .05 : 0; disc(.27 + m, 0, .18, '#1b1516', .2); for (const s of [-1, 1]) { disc(.33 + m, s * .1, .07, '#fff'); disc(.355 + m, s * .1, .038, '#1b1516'); }
     disc(-.03, 0, .36, '#fff1d0', .35); disc(-.03, 0, .325, '#a3130f', .315); disc(-.02, 0, .3, '#e8261c', .285); disc(.02, -.12, .13, 'rgb(255 255 255 / .22)', .07);
     line('#1b1516', .035, [-.35, 0], [.27, 0]); for (const s of [-1, 1]) for (const [a, b, r] of [[.12, .13, .06], [-.1, .17, .065], [-.2, .07, .045]]) disc(a, s * b, r, '#1b1516');
-  });
+  }); gloss(x - l.dir[0] * .03, y - l.dir[1] * .03, .32, .32, .9);
   if (chew) { const up = (1.4 - l.chew) * .25; g2.globalAlpha = Math.min(1, l.chew * 2); g2.font = '700 .4px Georgia, serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round'; g2.lineWidth = .12; g2.strokeStyle = '#1d4027'; const ty = Math.max(.4, y - .6 - up), tx = Math.min(W - 1, Math.max(1, x)); g2.strokeText('Yum!', tx, ty); g2.fillStyle = '#fff3c4'; g2.fillText('Yum!', tx, ty); g2.globalAlpha = 1; }
 }
 // Wasps on their way out or back: they rise over the garden and touch nobody.
@@ -390,12 +410,12 @@ function snake(g, t) {
   for (const [x, y, r] of pts) disc(x, y + .1, r, 'rgb(0 0 0 / .16)', r * .7); for (let i = 40; i >= 0; i--) { const [x, y, r] = pts[i]; disc(x, y, r + .035, '#fff6dc'); }
   for (let i = 40; i >= 0; i--) { const [x, y, r] = pts[i]; if (k > .5 && i % 8 === 7) disc(x, y, r + .03, '#1f5a2c'); disc(x, y, r, '#2f8a3f'); } for (let i = 40; i >= 0; i--) { const [x, y, r] = pts[i]; disc(x, y - r * .2, r * .62, i % 5 < 2 ? '#ffd24a' : '#5cbf55'); }
   const up = coil ? k * .2 : 0; head = [pts[0][0] + dir[0] * .06, pts[0][1] - up - .03]; if (up) line('#2f8a3f', .22, pts[0], head); const [hx, hy] = head, look = coil ? [0, 1] : dir; if (t % 1.3 < .35) { const tx = hx + look[0] * .34, ty = hy + .05 + look[1] * .26; line('#d8344a', .03, [hx, hy + .04], [tx, ty]); for (const q of [-.05, .05]) line('#d8344a', .025, [tx, ty], [tx + look[0] * .07 + look[1] * q, ty + look[1] * .06 + look[0] * q]); }
-  disc(hx, hy, .235, '#fff6dc', .2); disc(hx, hy, .2, '#2f8a3f', .165); disc(hx, hy - .04, .15, '#5cbf55', .1); eyes(hx + look[0] * .05, hy - .05, look, .09, .062); for (const q of [-1, 1]) disc(hx + look[0] * .13 + q * .03, hy + .07, .012, '#173f1f');
+  disc(hx, hy, .235, '#fff6dc', .2); disc(hx, hy, .2, '#2f8a3f', .165); disc(hx, hy - .04, .15, '#5cbf55', .1); gloss(hx, hy, .2, .165, .8); eyes(hx + look[0] * .05, hy - .05, look, .09, .062); for (const q of [-1, 1]) disc(hx + look[0] * .13 + q * .03, hy + .07, .012, '#173f1f');
 }
 function flying(q, t) { if (q.mode === 'away') return; const k = q.mode === 'leave' ? q.t : 1 - q.t, f = q.f; g2.save(); g2.globalAlpha = Math.max(0, 1 - k); g2.translate(q.side * k * k * 5, -k * k * 4); sized(f.px, f.py, .88 - k * .3, () => foe({ ...f, rest: 0, hurt: 0, dir: q.mode === 'leave' ? [q.side, 0] : [-q.side, 0] }, t)); g2.restore(); }
 function bee(b, t) { // a friend: round and fluffy, rosy cheeks, a daisy on her head
   const x = b.x + .5, y = b.y + .4 + Math.sin(t * 7) * .06, d = b.dir[0]; disc(x, b.y + .92, .22, 'rgb(0 0 0 / .18)', .06); for (const s of [-1, 1]) disc(x - d * .08 + s * .13, y - .27, .13, 'rgb(225 245 255 / .85)', .17 + Math.sin(t * 60) * .04);
-  disc(x, y, .34, '#fff6dc', .29); disc(x, y, .3, '#f5a21d', .25); for (const q of [-.16, .02]) { g2.fillStyle = '#6b4020'; g2.beginPath(); g2.ellipse(x - d * (q + .1), y, .045, .22, 0, 0, TAU); g2.fill(); }
+  disc(x, y, .34, '#fff6dc', .29); disc(x, y, .3, '#f5a21d', .25); for (const q of [-.16, .02]) { g2.fillStyle = '#6b4020'; g2.beginPath(); g2.ellipse(x - d * (q + .1), y, .045, .22, 0, 0, TAU); g2.fill(); } gloss(x, y, .3, .25, .8);
   disc(x + d * .2, y - .01, .19, '#ffd98a', .18); eyes(x + d * .24, y - .04, b.dir, .075, .055); for (const s of [-.1, .1]) disc(x + d * .24 + s, y + .06, .035, '#ff8f8f', .025); g2.strokeStyle = '#6b4020'; g2.lineWidth = .02; g2.beginPath(); g2.arc(x + d * .24, y + .05, .05, .3, 2.8); g2.stroke();
   for (let i = 0; i < 6; i++) disc(x + d * .16 + Math.cos(i * 1.05) * .065, y - .23 + Math.sin(i * 1.05) * .065, .042, '#ffffff'); disc(x + d * .16, y - .23, .04, '#ffc928');
 }
@@ -427,7 +447,7 @@ function eyePop(p, t) { // also used for the ladybird
 // The mayor: a stout slug in a top hat, with round glasses, a curled moustache, a beard and a pipe that blows soap bubbles.
 function mayor(x, y, d, t) {
   const sway = Math.sin(t * 2.4) * .02, shape = (c, f) => { g2.fillStyle = c; g2.beginPath(); f(); g2.fill(); };
-  disc(x, y + .5, 1.15 + Math.sin(t * 5) * .05, '#9c3f66', .45); disc(x, y - .05, .72, '#c25b7c', .8); for (const s of [-1, 1]) disc(x + s * .5, y - .06, .13, '#e58aa0', .09);
+  disc(x, y + .5, 1.15 + Math.sin(t * 5) * .05, '#9c3f66', .45); disc(x, y - .05, .72, '#c25b7c', .8); gloss(x, y - .05, .72, .8, .85); for (const s of [-1, 1]) disc(x + s * .5, y - .06, .13, '#e58aa0', .09);
   for (const [c, k] of [['#cdbfae', 1], ['#f6efe2', .93]]) shape(c, () => { // the beard, parted into locks
     g2.moveTo(x - .5 * k, y + .02); g2.quadraticCurveTo(x - .56 * k, y + .36 * k, x - .36 * k + sway, y + .56 * k); g2.quadraticCurveTo(x - .27 * k, y + .55 * k, x - .2 * k + sway, y + .72 * k); g2.quadraticCurveTo(x - .08 * k, y + .68 * k, x + sway, y + .86 * k);
     g2.quadraticCurveTo(x + .08 * k, y + .68 * k, x + .2 * k + sway, y + .72 * k); g2.quadraticCurveTo(x + .27 * k, y + .55 * k, x + .36 * k + sway, y + .56 * k); g2.quadraticCurveTo(x + .56 * k, y + .36 * k, x + .5 * k, y + .02); g2.quadraticCurveTo(x, y + .2, x - .5 * k, y + .02); });
@@ -448,7 +468,7 @@ function queen(b, x, y, t) {
   const up = b.lift ?? 1, sits = b.rest > 0, d = sits ? [0, 1] : [Math.sign(Math.round(Math.cos(b.turn ?? 1.6) * 2)), 0];
   disc(x, y + .85, .95 - up * .2, `rgb(0 0 0 / ${.32 - up * .14})`, .2); g2.save(); g2.translate(x, y + (1 - up) * .3 + Math.sin(t * 7) * .09 * up); g2.rotate(Math.cos(b.turn ?? 1.6) * .16 * up);
   if (!sits) for (const s of [-1, 1]) disc(s * .75, -.45, .6, 'rgb(255 255 255 / .65)', .28 + Math.abs(Math.sin(t * 35)) * .12);
-  disc(0, .15, .8, '#f2b632', .62); g2.fillStyle = '#3a2430'; for (const s of [-.45, -.06, .32]) g2.fillRect(s, -.32, .16, .94);
+  disc(0, .15, .8, '#f2b632', .62); g2.fillStyle = '#3a2430'; for (const s of [-.45, -.06, .32]) g2.fillRect(s, -.32, .16, .94); gloss(0, .15, .8, .62, .9);
   if (sits) for (const s of [-1, 1]) { g2.save(); g2.translate(s * .34, .1); g2.rotate(s * -.35); disc(0, .1, .24, 'rgb(255 255 255 / .7)', .58 + Math.sin(t * 2.5) * .02); g2.restore(); }
   disc(0, -.4, .42, '#3a2430'); eyes(0, -.45, d, .18, .13); line('#d8344a', .1, [-.35, -.02], [.35, -.02]); g2.restore();
 }
@@ -471,11 +491,20 @@ function energy(g) {
 function floating(n) { // a short message that rises from the hedgehog
   const life = 1.8, x = Math.min(W - 1.8, Math.max(1.8, n.x + .5)), y = Math.max(.6, n.y - .5 - n.t * .5); g2.globalAlpha = Math.max(0, Math.min(1, (life - n.t) * 2.5)); g2.font = '700 .62px Georgia, serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round'; g2.lineWidth = .14; g2.strokeStyle = '#1d4027'; g2.strokeText(n.text, x, y); g2.fillStyle = '#ffe27a'; g2.fillText(n.text, x, y); g2.globalAlpha = 1;
 }
-// Tells the player where the way home is and what still has to be done.
-function exitSign(g, t) {
-  const x = g.exit.x + .5, y = g.exit.y, p = g.players[0];
-  if (g.open) { const b = y - .25 + Math.sin(t * 6) * .1; g2.fillStyle = '#d8344a'; g2.strokeStyle = '#fff3d0'; g2.lineWidth = .07; g2.beginPath(); g2.moveTo(x - .3, b - .35); g2.lineTo(x + .3, b - .35); g2.lineTo(x, b + .05); g2.closePath(); g2.stroke(); g2.fill(); return; }
-  g2.strokeStyle = '#fff3d0'; g2.lineWidth = .06; g2.setLineDash([.18, .12]); g2.beginPath(); g2.ellipse(x, y + .37, .45, .39, 0, 0, TAU); g2.stroke(); g2.setLineDash([]);
+// The way home: a well of round stones. Everything that belongs to it lies under the creatures, so the hedgehog covers it when it walks past.
+function wayHome(g, t) {
+  const x = g.exit.x + .5, y = g.exit.y + .5; disc(x + .03, y + .13, .55, 'rgb(0 0 0 / .28)', .49);
+  for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, q = noise(i, 2, 8), sx = x + Math.cos(a) * .4, sy = y + .03 + Math.sin(a) * .37, r = .115 + q * .02; disc(sx, sy + .03, r + .012, '#35322f'); disc(sx, sy, r, lit(sx, sy, r, '#e2ddd0', q > .5 ? '#a9a59b' : '#948f85', '#55514b')); }
+  disc(x, y + .05, .335, '#2b2723', .305); disc(x, y + .07, .315, g.open ? '#ffd98a' : lit(x + .1, y + .2, .32, '#3a2a38', '#1d131b', '#0a0609'), .28);
+  if (!g.open) { g2.strokeStyle = '#fff3d0'; g2.lineWidth = .06; g2.setLineDash([.18, .12]); g2.beginPath(); g2.arc(x, y + .03, .54, 0, TAU); g2.stroke(); g2.setLineDash([]); }
+  if (g.open) whirl(x, y + .07, .33, t + after); else for (const s of [-.18, 0, .18]) { const h = s ? .2 : .25; line('#4f3018', .085, [x + s + .012, y + .07 - h], [x + s + .012, y + .07 + h]); line('#a87a4e', .06, [x + s, y + .06 - h], [x + s, y + .06 + h]); line('#dcae7c', .018, [x + s - .014, y + .06 - h], [x + s - .014, y + .06 + h]); }
+}
+function exitMark(g, t) { // an arrow once it is open
+  const x = g.exit.x + .5, y = g.exit.y, b = y - .25 + Math.sin(t * 6) * .1; g2.fillStyle = '#d8344a'; g2.strokeStyle = '#fff3d0'; g2.lineWidth = .07; g2.beginPath(); g2.moveTo(x - .3, b - .35); g2.lineTo(x + .3, b - .35); g2.lineTo(x, b + .05); g2.closePath(); g2.stroke(); g2.fill();
+}
+// Tells the player what still has to be done.
+function exitSign(g) {
+  const p = g.players[0]; if (g.open) return;
   if (Math.hypot(p.x - g.exit.x, p.y - g.exit.y) > 2.2) return;
   const cx = cam.x + cam.w / 2, ty = cam.y + (cam.on ? .9 : .5); // on the rim, so it never hides the play area; on touch screens at the top of the picture
   g2.fillStyle = '#2a1f2d'; g2.beginPath(); g2.roundRect(cx - 3.6, ty - .35, 7.2, .7, .2); g2.fill();
@@ -488,15 +517,16 @@ function draw() {
   g2.drawImage(layer, 0, 0, W, H); puddles(g, w);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g.grid[id(x, y)] === WATER) { const q = (t * .3 + noise(x, y, 5)) % 1; g2.globalAlpha = 1 - q; g2.strokeStyle = '#e2f8ff'; g2.lineWidth = .035; g2.beginPath(); g2.ellipse(x + .4, y + .42, .06 + q * .24, .04 + q * .18, 0, 0, TAU); g2.stroke(); g2.globalAlpha = 1; }
   for (const b of g.burrows) { disc(b.x + .5, b.y + .55, .46, '#a08558', .38); disc(b.x + .5, b.y + .57, .4, '#7a6038', .31); disc(b.x + .5, b.y + .58, .34, '#1d150b', .26); disc(b.x + .5, b.y + .2, .08, b.k === 'A' ? '#ffc35c' : '#7cc2b4'); }
-  if (g.exit) { const x = g.exit.x + .5, y = g.exit.y + .37; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, q = noise(i, 2, 8); disc(x + Math.cos(a) * .34, y + Math.sin(a) * .27, .095 + q * .02, '#4d4a45'); disc(x + Math.cos(a) * .34 - .01, y - .02 + Math.sin(a) * .27, .077 + q * .02, q > .5 ? '#a9a59b' : '#8f8b82'); } disc(x, y + .01, .29, g.open ? '#ffd98a' : '#22161f', .23); if (!g.open) for (const s of [-.15, 0, .15]) line('#a87a4e', .065, [x + s, y - .18], [x + s, y + .21]); else whirl(x, y + .02, .3, t + after); }
+  if (g.exit) wayHome(g, t);
   g2.drawImage(feed, 0, 0, W, H); g2.drawImage(beds, 0, 0, W, H); g.gifts.forEach(gift); g2.drawImage(heap, 0, 0, W, H);
   younglings(g, t);
   warnings(g); g.balls.forEach((b) => appear(b, t));
   bursts(g, t);
+  if (g.exit && g.open) exitMark(g, t);
   if (g.lady) sized(g.lady.px, g.lady.py, .88, () => ladybird(g.lady, t)); g.foes.forEach((f) => sized(f.px, f.py, .88 * (1 + .28 * (f.big || 0)), () => foe(f, t))); g.players.forEach((p) => { if (g.result?.win) sucked(g, p, t); else if (p.alive) { if (p.roll > 0) rollBall(p, t); else sized(p.x, p.y, 1.3, () => hedgehog(p, t)); if (p.breath < 1) { const bx = p.x + .1, by = p.y + 1; g2.fillStyle = '#1d1509'; g2.fillRect(bx - .04, by - .04, .88, .17); g2.fillStyle = p.tired ? '#e8593a' : '#ffd042'; g2.fillRect(bx, by, .8 * p.breath, .09); } } }); if (g.boss) drawBoss(g.boss, t); spores(g, t);
   g.balls.forEach(conjure); warps.forEach((q) => { const k = q.t / WARP; g2.globalAlpha = 1 - k; if (!q.stars) whirl(q.x + .5, q.y + .55, .25 + k * .5, q.t * 1.5); twinkles(q.x + .5, q.y + .5, .2 + k * .8, q.t, 9, 1 - k); });
   if (g.snake) snake(g, t); g.flock.forEach((q) => flying(q, t)); if (g.bee) bee(g.bee, t); if (g.moth) moth(g.moth, t);
-  if (g.lady && g.lady.spray) squirt(g.lady); pops.forEach((p) => eyePop(p, t)); butterflies(t); energy(g); notes.forEach(floating); if (g.exit) exitSign(g, t);
+  if (g.lady && g.lady.spray) squirt(g.lady); pops.forEach((p) => eyePop(p, t)); butterflies(t); energy(g); notes.forEach(floating); if (g.exit) exitSign(g);
   for (const b of bits) { g2.globalAlpha = Math.max(0, b.t * 2); disc(b.x, b.y, .07, b.c); } g2.globalAlpha = 1; if (party) celebrate(g, t); pointer(g, t); g2.restore();
 }
 
