@@ -20,6 +20,7 @@ const fresh = (m = MODES.normal) => ({ energy: m.energy, balls: m.balls, range: 
 class Game {
   constructor(level, { kits = [fresh()], seed = Math.random() * 2 ** 32, duel = false, mode = MODES.normal, plot = null } = {}) {
     this.level = level; this.mode = mode; this.seed = this.born = seed >>> 0; this.duel = duel; this.visit = !!plot; this.flowers = new Map(plot || []); this.picked = 0; this.puddles = 0; this.findSeed = this.born ^ 0x3c6ef372; this.flock = []; this.bee = null; this.beeIn = 12; this.moth = null; this.mothIn = 40; this.bloom = this.blooming; this.time = Math.round(level.time * (duel ? 1 : mode.time)); this.clock = 0; this.score = 0; this.events = [];
+    this.wits = duel ? 0 : Math.max(0, LEVELS.indexOf(level)) / (LEVELS.length - 1) * mode.wits; // none in the first room, most in the last
     this.grid = new Uint8Array(N).fill(STUMP); this.hidden = new Map(); this.gifts = []; this.balls = []; this.clouds = []; this.foes = []; this.puffs = []; this.spores = []; this.boss = null; this.burrows = []; this.exit = null; this.result = null; this.snake = null; this.saved = false; this.timeup = false;
     level.map.forEach((row, r) => { for (let c = 0; c < W - 2; c++) { const ch = row[c <= MX - 1 ? c : W - 3 - c], i = id(c + 1, r + 1); this.grid[i] = ch === '#' ? STUMP : ch === '~' ? WATER : EMPTY; if (ch === 'A' || ch === 'B') this.burrows.push({ x: c + 1, y: r + 1, k: ch }); } });
     const starts = duel ? [[1, 1], [W - 2, H - 2]] : [[MX, H - 2]];
@@ -97,11 +98,23 @@ class Game {
     if (!this.duel) this.score += 200; this.emit('gift', p.x, p.y);
   }
   distances(x, y) { const d = new Int16Array(N).fill(-1), q = [id(x, y)]; d[q[0]] = 0; for (let h = 0; h < q.length; h++) for (const s of [1, -1, W, -W]) { const n = q[h] + s; if (d[n] < 0 && this.passable(...xy(n))) { d[n] = d[q[h]] + 1; q.push(n); } } return d; }
+  // Would a blast reach this cell? It runs along the row and column of a diamond until something solid stops it.
+  danger(x, y) {
+    return this.clouds.some((c) => c.x === x && c.y === y) || this.balls.some((b) => {
+      const dx = Math.sign(x - b.x), dy = Math.sign(y - b.y), far = Math.abs(x - b.x) + Math.abs(y - b.y); if ((dx && dy) || far > b.range) return false;
+      for (let r = 1; r < far; r++) { const t = this.grid[id(b.x + dx * r, b.y + dy * r)]; if (t === STUMP || t === LEAF) return false; } return true;
+    });
+  }
   steer(f) {
-    const p = this.players[0], ok = (d) => this.passable(f.x + d[0], f.y + d[1], f) && !(f.kind === 'lady' && Math.hypot(p.x - f.x - d[0], p.y - f.y - d[1]) < .9), c = [Math.round(p.x), Math.round(p.y)], all = DIRS.filter(ok); if (!all.length) return null;
+    const p = this.players[0], ok = (d) => this.passable(f.x + d[0], f.y + d[1], f) && !(f.kind === 'lady' && Math.hypot(p.x - f.x - d[0], p.y - f.y - d[1]) < .9), c = [Math.round(p.x), Math.round(p.y)]; let all = DIRS.filter(ok); if (!all.length) return null;
+    const wits = f.kind === 'lady' ? 0 : this.wits;
+    // A clever pest sees where a blast will reach: it hurries out of the way, or waits until it is over.
+    if (wits && (this.balls.length || this.clouds.length) && this.rnd() < wits * .6) { const safe = all.filter((d) => !this.danger(f.x + d[0], f.y + d[1])); if (this.danger(f.x, f.y)) { if (safe.length) return this.pick(safe); } else if (safe.length) all = safe; else return null; }
     if (f.kind === 'lady' && f.full <= 0) for (const d of all) for (let r = 1; r <= 3 && this.passable(f.x + d[0] * r, f.y + d[1] * r); r++) if (this.foes.some((o) => Math.round(o.px) === f.x + d[0] * r && Math.round(o.py) === f.y + d[1] * r) && this.rnd() < .7) return d;
     if (f.kind === 'beetle') { f.rush = false; for (const d of DIRS) for (let r = 1, x = f.x + d[0], y = f.y + d[1]; this.passable(x, y); r++, x += d[0], y += d[1]) if (x === c[0] && y === c[1]) { f.rush = true; return d; } }
-    if (f.kind === 'spider') { const m = this.distances(...c), best = all.filter((d) => m[id(f.x + d[0], f.y + d[1])] >= 0).sort((a, b) => m[id(f.x + a[0], f.y + a[1])] - m[id(f.x + b[0], f.y + b[1])])[0]; if (best && m[id(f.x + best[0], f.y + best[1])] < 9 && this.rnd() < .85) return best; }
+    if (f.kind === 'spider') { let goal = c; if (wits && p.moving && this.rnd() < wits * .6) { const ahead = [c[0] + p.dir[0] * 2, c[1] + p.dir[1] * 2]; if (ahead[0] > 0 && ahead[0] < W - 1 && ahead[1] > 0 && ahead[1] < H - 1 && this.passable(...ahead)) goal = ahead; } /* it cuts the player off */ const m = this.distances(...goal), best = all.filter((d) => m[id(f.x + d[0], f.y + d[1])] >= 0).sort((a, b) => m[id(f.x + a[0], f.y + a[1])] - m[id(f.x + b[0], f.y + b[1])])[0]; if (best && m[id(f.x + best[0], f.y + best[1])] < 9 + wits * 4 && this.rnd() < .85) return best; }
+    // Slugs and snails learn to make for the seeds.
+    if (wits && (f.kind === 'slug' || f.kind === 'snail') && this.rnd() < wits * .5) for (const d of all) for (let r = 1; r <= 4 && this.passable(f.x + d[0] * r, f.y + d[1] * r, f); r++) if (this.seeds.has(id(f.x + d[0] * r, f.y + d[1] * r))) return d;
     if (f.kind !== 'lady' && this.rnd() < .1) return this.pick(all); // a sudden change of mind
     if (ok(f.dir) && this.rnd() < (f.kind === 'lady' ? .75 : .65)) return f.dir;
     const fwd = all.filter((d) => d[0] !== -f.dir[0] || d[1] !== -f.dir[1]); return this.pick(fwd.length ? fwd : all);

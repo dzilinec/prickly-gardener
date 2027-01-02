@@ -16,9 +16,9 @@ const LEVELS = [
   { name: 'The Great Puffball', gem: 'tanzanite', world: 2, leaves: 32, time: 220, foes: { spider: 1 }, boss: 'puffball', gifts: ['ball', 'life'], map: ['..........', '.#...#....', '..........', '..........', 'A.....#...', '..#.......', 'B.....#...', '..........', '..........', '.#...#....', '..........'] },
 ];
 const DUEL = { name: 'Duel', gem: 'sapphire', world: 0, leaves: 80, time: 150, foes: {}, gifts: ['ball', 'ball', 'ball', 'range', 'range', 'range', 'speed', 'speed', 'roll', 'remote'], map: ['..........', '.#..#...#.', '..........', '..........', '.#...#...#', '....#.....', '.#...#...#', '..........', '..........', '.#..#...#.', '..........'] };
-// Foe counts and speeds are multiplied; 'energy' is the least the hedgehog has at the start of a level, 'balls' how many may lie in the garden at once, 'range' their reach, 'luck' the chance that the butterfly comes to the rescue at the end, 'bold' how many blasts the snake takes.
+// Foe counts and speeds are multiplied; 'wits' scales how clever the pests grow from room to room; 'energy' is the least the hedgehog has at the start of a level, 'balls' how many may lie in the garden at once, 'range' their reach, 'luck' the chance that the butterfly comes to the rescue at the end, 'bold' how many blasts the snake takes.
 const MODES = {
-  easy: { name: 'Easy', about: '5 lives, 90 energy, fewer and slower pests, more time', lives: 5, energy: 90, balls: 4, range: 2, foes: .7, speed: .8, time: 2, luck: 1, bold: 1, boss: -1 },
-  normal: { name: 'Normal', about: '3 lives, 70 energy', lives: 3, energy: 70, balls: 3, range: 2, foes: 1, speed: 1, time: 1.25, luck: .6, bold: 1, boss: 0 },
-  hard: { name: 'Hard', about: '2 lives, 50 energy, more and faster pests, less time', lives: 2, energy: 50, balls: 2, range: 1, foes: 1.4, speed: 1.25, time: 1, luck: .35, bold: 2, boss: 2 },
+  easy: { name: 'Easy', about: '5 lives, 90 energy, fewer and slower pests, more time', lives: 5, energy: 90, balls: 4, range: 2, foes: .7, wits: .5, speed: .8, time: 2, luck: 1, bold: 1, boss: -1 },
+  normal: { name: 'Normal', about: '3 lives, 70 energy', lives: 3, energy: 70, balls: 3, range: 2, foes: 1, wits: 1, speed: 1, time: 1.25, luck: .6, bold: 1, boss: 0 },
+  hard: { name: 'Hard', about: '2 lives, 50 energy, more and faster pests, less time', lives: 2, energy: 50, balls: 2, range: 1, foes: 1.4, wits: 1.2, speed: 1.25, time: 1, luck: .35, bold: 2, boss: 2 },
 };
